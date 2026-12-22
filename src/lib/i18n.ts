@@ -18,13 +18,6 @@ export const LANGUAGE_META: Record<
     short: 'தமிழ்',
     fontClass: 'font-tamil',
   },
-  hi: {
-    code: 'hi',
-    label: 'Hindi',
-    nativeLabel: 'हिन्दी',
-    short: 'हिन्दी',
-    fontClass: 'font-devanagari',
-  },
 };
 
 export interface Dictionary {
@@ -140,7 +133,6 @@ export interface Dictionary {
     libraryTab: string;
     quizTitleEn: string;
     quizTitleTa: string;
-    quizTitleHi: string;
     uploadLabel: string;
     uploadHint: string;
     parseButton: string;
@@ -210,7 +202,7 @@ export interface Dictionary {
 }
 
 const en: Dictionary = {
-  brand: 'Enna Speed Da!',
+  brand: 'Fastest Finger',
   nav: {
     play: 'Play',
     host: 'Host Studio',
@@ -222,7 +214,7 @@ const en: Dictionary = {
   hero: {
     title: 'Compete live at full speed — question by question',
     subtitle:
-      'Independent timers per question, dual Top 10 standings after every round, and per-question English, Tamil, or Hindi content. Up to 100 players per room.',
+      'Independent timers per question, dual Top 10 standings after every round, and per-question English or Tamil content. Up to 100 players per room.',
     joinTitle: 'Join a live room',
     joinSubtitle: 'Enter a 6-character code or scan the host QR code.',
     roomCodeLabel: 'Room code',
@@ -319,15 +311,14 @@ const en: Dictionary = {
   },
   host: {
     title: 'Host Studio',
-    subtitle: 'Import question PDFs in English, Tamil, and Hindi, verify OCR flags, and launch live rooms.',
+    subtitle: 'Import question PDFs in English and Tamil, verify OCR flags, and launch live rooms.',
     signInPrompt: 'Sign in to upload PDFs, approve quizzes, and host multiplayer rooms.',
     uploadTab: 'Import PDFs',
     libraryTab: 'Quiz Library',
     quizTitleEn: 'Quiz title (English)',
     quizTitleTa: 'Quiz title (Tamil)',
-    quizTitleHi: 'Quiz title (Hindi)',
     uploadLabel: 'Upload one PDF per language (max 10 MB each)',
-    uploadHint: 'Keep Q1., A) B) C) D), Answer:, and Time: labels in English. Content may be English, Tamil, or Hindi.',
+    uploadHint: 'Keep Q1., A) B) C) D), Answer:, and Time: labels in English (or Tamil கேள்வி 1:, அ)–ஈ), சரியான பதில்:, நேரம்:, பிரிவு:, விளக்கம்:).',
     parseButton: 'Parse & match PDFs',
     parsing: 'Extracting & checking scripts…',
     ocrBadge: 'OCR fallback used',
@@ -413,7 +404,7 @@ const en: Dictionary = {
 };
 
 const ta: Dictionary = {
-  brand: 'Enna Speed Da!',
+  brand: 'Fastest Finger',
   nav: {
     play: 'விளையாடு',
     host: 'நடத்துநர்',
@@ -528,7 +519,6 @@ const ta: Dictionary = {
     libraryTab: 'வினாடி வினா தொகுப்பு',
     quizTitleEn: 'தலைப்பு (ஆங்கிலம்)',
     quizTitleTa: 'தலைப்பு (தமிழ்)',
-    quizTitleHi: 'தலைப்பு (இந்தி)',
     uploadLabel: 'ஒவ்வொரு மொழிக்கும் ஒரு PDF (அதிகபட்சம் 10 MB)',
     uploadHint: 'Q1., A) B) C) D), Answer:, Time: ஆகிய குறிப்புகள் ஆங்கிலத்தில் இருக்க வேண்டும்.',
     parseButton: 'PDFஐப் பிரித்துப் பொருத்து',
@@ -615,217 +605,14 @@ const ta: Dictionary = {
   },
 };
 
-const hi: Dictionary = {
-  brand: 'Enna Speed Da!',
-  nav: {
-    play: 'खेलें',
-    host: 'होस्ट स्टूडियो',
-    leaderboard: 'लीडरबोर्ड',
-    avatar: 'अवतार',
-    signIn: 'साइन इन',
-    signOut: 'साइन आउट',
-  },
-  hero: {
-    title: 'तीन भाषाओं में सबसे तेज़ लाइव क्विज़ खेलें',
-    subtitle:
-      'अंग्रेज़ी, तमिल या हिन्दी में एक साथ सिंक टाइमर पर जवाब दें। प्रति रूम 100 खिलाड़ी, सर्वर समय के आधार पर स्कोरिंग।',
-    joinTitle: 'लाइव रूम से जुड़ें',
-    joinSubtitle: '6 अक्षरों का रूम कोड डालें या होस्ट का QR कोड स्कैन करें।',
-    roomCodeLabel: 'रूम कोड',
-    roomCodePlaceholder: 'जैसे K7M2P9',
-    nicknameLabel: 'उपनाम',
-    nicknamePlaceholder: 'आपका नाम',
-    languageLabel: 'भाषा',
-    joinButton: 'शामिल हों',
-    hostCta: 'क्विज़ होस्ट करें',
-    browseQuizzes: 'तैयार क्विज़',
-    latencyNote:
-      'जवाब का समय सर्वर पर प्राप्त होने के क्षण से मापा जाता है। निष्पक्ष मुकाबले के लिए टाइमर सर्वर घड़ी से सिंक रहता है।',
-    featuredQuizzes: 'त्रिभाषी विशेष क्विज़',
-    questionsCount: 'प्रश्न',
-    rankedLabel: 'रैंक्ड',
-    casualLabel: 'कैज़ुअल',
-    hostThisQuiz: 'रूम शुरू करें',
-    quickJoinNote: 'कैज़ुअल रूम में अतिथि के रूप में खेलें। होस्टिंग और ग्लोबल रैंक के लिए Google से साइन इन करें।',
-  },
-  theme: {
-    light: 'लाइट',
-    dark: 'डार्क',
-  },
-  errors: {
-    invalidCode: 'सही 6 अक्षरों का रूम कोड दर्ज करें।',
-    roomNotFound: 'रूम नहीं मिला या बंद हो चुका है।',
-    roomFull: 'यह रूम 100 खिलाड़ियों की सीमा तक पहुँच चुका है।',
-    nicknameEmpty: 'उपनाम कम से कम 2 अक्षरों का होना चाहिए।',
-    nicknameLong: 'उपनाम 24 अक्षरों से अधिक नहीं हो सकता।',
-    nicknameChars: 'केवल अक्षर, अंक, स्पेस, डॉट, हाइफ़न या अंडरस्कोर उपयोग करें।',
-    nicknameProfanity: 'कृपया शालीन उपनाम चुनें।',
-    nicknameExists: 'User already existing',
-    authRequired: 'आगे बढ़ने के लिए Google से साइन इन करें।',
-    hostOnly: 'केवल रूम होस्ट यह कार्रवाई कर सकता है।',
-    alreadyAnswered: 'इस प्रश्न का आपका उत्तर पहले ही लॉक हो चुका है।',
-    lateAnswer: 'समय समाप्त — देर से भेजे गए उत्तर मान्य नहीं हैं।',
-    generic: 'कुछ गड़बड़ हो गई। कृपया पुनः प्रयास करें।',
-    invalidPdf: 'कृपया एक मान्य PDF फ़ाइल अपलोड करें।',
-    pdfTooLarge: 'PDF फ़ाइल 10 MB सीमा से बड़ी है।',
-  },
-  room: {
-    lobby: 'लॉबी',
-    roomCode: 'रूम कोड',
-    shareLink: 'लिंक कॉपी करें',
-    copied: 'लिंक कॉपी हुआ',
-    scanToJoin: 'जुड़ने के लिए स्कैन करें',
-    playersJoined: 'जुड़े खिलाड़ी',
-    waitingForHost: 'होस्ट के शुरू करने की प्रतीक्षा है…',
-    changeLanguage: 'भाषा बदलें',
-    startGame: 'गेम शुरू करें',
-    nextQuestion: 'अगला प्रश्न',
-    lockAnswers: 'उत्तर लॉक करें',
-    revealAnswer: 'उत्तर दिखाएँ',
-    showStandings: 'रैंकिंग दिखाएँ',
-    showPodium: 'पोडियम दिखाएँ',
-    endGame: 'रूम समाप्त करें',
-    questionOf: 'प्रश्न',
-    getReady: 'तैयार हो जाएँ',
-    timeUp: 'समय समाप्त',
-    answersIn: 'उत्तर प्राप्त',
-    answerLocked: 'उत्तर लॉक हुआ — परिणाम की प्रतीक्षा करें',
-    youAreRight: 'सही उत्तर',
-    youAreWrong: 'गलत उत्तर',
-    noAnswer: 'कोई उत्तर नहीं दिया गया',
-    basePoints: 'बेस',
-    speedBonus: 'स्पीड बोनस',
-    totalScore: 'कुल स्कोर',
-    yourRank: 'रैंक',
-    standings: 'ताज़ा रैंकिंग',
-    podiumTitle: 'अंतिम पोडियम',
-    playAgain: 'नया राउंड शुरू करें',
-    backHome: 'होम पर वापस',
-    muteSound: 'म्यूट',
-    unmuteSound: 'आवाज़ चालू',
-    reconnecting: 'पुनः जुड़ रहा है…',
-    connected: 'लाइव',
-    keyboardHint: 'शॉर्टकट: उत्तर के लिए 1–4 दबाएँ',
-    rankedActive: 'रैंक्ड मैच — प्रति क्विज़ पहला प्रयास ही गिना जाएगा',
-    rankedHostExcluded: 'होस्ट के स्कोर रैंक्ड सूची में नहीं जुड़ते।',
-    rankedSignInNotice: 'ग्लोबल लीडरबोर्ड के लिए साइन इन करें।',
-    missingTranslationWarning: 'कुछ प्रश्नों का अनुवाद उपलब्ध नहीं है; मूल भाषा दिखाई जाएगी:',
-    fallbackShown: 'मूल भाषा में दिखाया गया',
-    hostControls: 'होस्ट नियंत्रण',
-    bigScreenLink: 'बड़ी स्क्रीन होस्ट व्यू',
-    removePlayer: 'हटाएँ',
-    latencyExplanation:
-      'हर प्रश्न सर्वर के शुरुआती टाइमस्टैम्प के साथ भेजा जाता है। SSE हार्टबीट से घड़ी का अंतर सिंक होता है और स्कोरिंग सर्वर प्राप्ति समय पर आधारित है।',
-    noPlayersYet: 'खिलाड़ियों को जोड़ने के लिए रूम कोड या QR साझा करें।',
-    streak: 'स्ट्रीक',
-    explanationLabel: 'व्याख्या',
-    viewLeaderboard: 'ग्लोबल लीडरबोर्ड देखें',
-    you: 'आप',
-    points: 'अंक',
-  },
-  host: {
-    title: 'होस्ट स्टूडियो',
-    subtitle: 'अंग्रेज़ी, तमिल और हिन्दी में प्रश्न PDF अपलोड करें, OCR जाँचें और लाइव रूम चलाएँ।',
-    signInPrompt: 'PDF अपलोड करने और रूम होस्ट करने के लिए Google से साइन इन करें।',
-    uploadTab: 'PDF आयात',
-    libraryTab: 'क्विज़ लाइब्रेरी',
-    quizTitleEn: 'क्विज़ शीर्षक (अंग्रेज़ी)',
-    quizTitleTa: 'क्विज़ शीर्षक (तमिल)',
-    quizTitleHi: 'क्विज़ शीर्षक (हिन्दी)',
-    uploadLabel: 'प्रति भाषा एक PDF (अधिकतम 10 MB)',
-    uploadHint: 'Q1., A) B) C) D), Answer:, Time: लेबल अंग्रेज़ी में रखें।',
-    parseButton: 'PDF पार्स और मिलान करें',
-    parsing: 'टेक्स्ट निकाला जा रहा है…',
-    ocrBadge: 'OCR उपयोग हुआ',
-    needsReview: 'समीक्षा आवश्यक',
-    approved: 'स्वीकृत',
-    approveQuiz: 'लाइव खेल के लिए स्वीकार करें',
-    rankedToggle: 'ग्लोबल रैंक्ड लीडरबोर्ड के लिए योग्य',
-    createRoom: 'लाइव रूम बनाएँ',
-    rankedMode: 'रैंक्ड रूम',
-    casualMode: 'कैज़ुअल रूम',
-    samplesHeading: 'नमूना PDF डाउनलोड',
-    downloadSample: 'PDF डाउनलोड',
-    flagsHeading: 'समीक्षा सूचनाएँ',
-    categoryChart: 'श्रेणी के अनुसार',
-    timeLimitChart: 'समय सीमा के अनुसार',
-    languageChart: 'भाषा के अनुसार',
-    questionCardTitle: 'प्रश्न',
-    saveQuiz: 'सहेजें और स्वीकार करें',
-    saving: 'सहेजा जा रहा है…',
-    savedSuccess: 'क्विज़ PostgreSQL में सहेजा गया।',
-    noQuizzes: 'अभी कोई क्विज़ नहीं बना है।',
-    originalPdfPreview: 'मूल PDF पूर्वावलोकन',
-    addQuestion: 'प्रश्न जोड़ें',
-    deleteQuestion: 'हटाएँ',
-    timeSec: 'समय (सेकंड)',
-    categoryLabel: 'श्रेणी',
-    correctAnswerLabel: 'सही उत्तर',
-    explanationLabel: 'व्याख्या',
-    crossLangMismatch: 'भाषा मिलान में अंतर',
-    missingInLang: 'अनुवाद उपलब्ध नहीं',
-    approvedReady: 'स्वीकृत',
-    draftLabel: 'ड्राफ़्ट',
-  },
-  leaderboard: {
-    title: 'ग्लोबल लीडरबोर्ड',
-    subtitle: 'स्वीकृत रैंक्ड क्विज़ के सत्यापित स्कोर। प्रति क्विज़ पहला प्रयास गिना जाता है।',
-    allTime: 'सर्वकालिक',
-    weekly: 'साप्ताहिक',
-    daily: 'दैनिक',
-    rank: 'रैंक',
-    player: 'खिलाड़ी',
-    language: 'भाषा',
-    accuracy: 'सटीकता',
-    avgSpeed: 'औसत गति',
-    score: 'स्कोर',
-    yourBest: 'आपकी ग्लोबल रैंक',
-    noScores: 'इस अवधि में अभी कोई रैंक्ड स्कोर नहीं है।',
-    rulesNote: 'होस्ट अपनी खुद की क्विज़ पर रैंक्ड अंक नहीं कमा सकते।',
-    liveRefresh: 'रीफ़्रेश',
-  },
-  avatar: {
-    title: 'अवतार स्टूडियो',
-    subtitle: 'लॉबी और पोडियम के लिए अपना पसंदीदा अवतार चुनें या बनाएँ।',
-    galleryTab: 'गैलरी',
-    builderTab: 'बिल्डर',
-    face: 'चेहरा',
-    color: 'रंग',
-    accessory: 'एक्सेसरी',
-    saveAvatar: 'अवतार सहेजें',
-    saved: 'सहेजा गया',
-    preview: 'लाइव पूर्वावलोकन',
-    faces: {
-      smile: 'मुस्कान',
-      cool: 'कूल',
-      excited: 'उत्साहित',
-      calm: 'शांत',
-      wink: 'विंक',
-      smart: 'एकाग्र',
-      star: 'स्टार',
-      cheer: 'खुश',
-    },
-    accessories: {
-      none: 'कोई नहीं',
-      crown: 'ताज',
-      headphones: 'हेडफ़ोन',
-      glasses: 'चश्मा',
-      hat: 'टोपी',
-      visor: 'वाइज़र',
-      tilak: 'तिलक',
-      bow: 'बो',
-    },
-  },
-};
-
-export const DICTIONARIES: Record<LanguageCode, Dictionary> = { en, ta, hi };
+export const DICTIONARIES: Record<LanguageCode, Dictionary> = { en, ta };
 
 export function getDictionary(lang: LanguageCode): Dictionary {
   return DICTIONARIES[lang] ?? DICTIONARIES.en;
 }
 
 export function pickLocalizedText(
-  map: { en?: string; ta?: string; hi?: string } | undefined,
+  map: { en?: string; ta?: string } | undefined,
   lang: LanguageCode
 ): { text: string; isFallback: boolean; sourceLang: LanguageCode } {
   if (!map) return { text: '', isFallback: false, sourceLang: 'en' };
@@ -833,7 +620,7 @@ export function pickLocalizedText(
   if (exact && exact.trim().length > 0) {
     return { text: exact, isFallback: false, sourceLang: lang };
   }
-  const order: LanguageCode[] = ['en', 'ta', 'hi'];
+  const order: LanguageCode[] = ['en', 'ta'];
   for (const fallback of order) {
     const val = map[fallback];
     if (val && val.trim().length > 0) {
@@ -847,7 +634,6 @@ export function pickLocalizedOptions(
   map: {
     en?: [string, string, string, string];
     ta?: [string, string, string, string];
-    hi?: [string, string, string, string];
   },
   lang: LanguageCode
 ): { options: [string, string, string, string]; isFallback: boolean; sourceLang: LanguageCode } {
@@ -855,7 +641,7 @@ export function pickLocalizedOptions(
   if (exact && exact.every((o) => o && o.trim().length > 0)) {
     return { options: exact, isFallback: false, sourceLang: lang };
   }
-  const order: LanguageCode[] = ['en', 'ta', 'hi'];
+  const order: LanguageCode[] = ['en', 'ta'];
   for (const fallback of order) {
     const val = map[fallback];
     if (val && val.every((o) => o && o.trim().length > 0)) {

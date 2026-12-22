@@ -12,7 +12,7 @@ if (!ROOM_CODE) {
   process.exit(1);
 }
 
-const langs = ['en', 'ta', 'hi'];
+const langs = ['en', 'ta'];
 
 async function joinPlayer(i) {
   const res = await fetch(`${BASE_URL}/api/rooms/${ROOM_CODE}/join`, {

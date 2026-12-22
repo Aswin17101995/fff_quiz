@@ -11,7 +11,7 @@ export interface ScoreResult {
 }
 
 /**
- * Authoritative Enna Speed Da! scoring formula:
+ * Authoritative Fastest Finger scoring formula:
  * - Correct answer: 500 base + up to 500 speed bonus scaled linearly by remaining time.
  * - Wrong or missing answer: 0 points.
  * - Timing is computed strictly from server receipt timestamp minus server question start timestamp.

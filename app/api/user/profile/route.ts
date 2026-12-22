@@ -15,7 +15,7 @@ const AvatarSchema = z.object({
 
 const PatchProfileSchema = z.object({
   displayName: z.string().min(2).max(24).optional(),
-  preferredLang: z.enum(['en', 'ta', 'hi']).optional(),
+  preferredLang: z.enum(['en', 'ta']).optional(),
   avatarConfig: AvatarSchema.optional(),
 });
 

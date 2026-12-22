@@ -581,7 +581,7 @@ export async function createLiveRoom(params: {
     id: q.id,
     questionNumber: q.questionNumber,
     category: q.category,
-    language: (q.language === 'ta' || q.language === 'hi' ? q.language : 'en') as LanguageCode,
+    language: (q.language === 'ta' ? 'ta' : 'en') as LanguageCode,
     timeLimitSec: q.timeLimitSec,
     correctIndex: q.correctIndex,
     prompt: q.prompt,

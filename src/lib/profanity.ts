@@ -1,5 +1,5 @@
-// Multilingual nickname profanity filter for English, Tamil, and Hindi
-// Supports Unicode script ranges while blocking common slurs/abuse across all three languages.
+// Multilingual nickname profanity filter for English and Tamil
+// Supports Unicode script ranges while blocking common slurs/abuse across both languages.
 
 const BLOCKED_ENGLISH = [
   'fuck',
@@ -28,18 +28,6 @@ const BLOCKED_TAMIL = [
   'மயிர்',
 ];
 
-const BLOCKED_HINDI = [
-  'मादरचोद',
-  'बहनचोद',
-  'चूतिया',
-  'भोसड़ी',
-  'रंडी',
-  'गांडू',
-  'हरामी',
-  'कमीना',
-  'लौड़ा',
-];
-
 function normalizeForCheck(input: string): string {
   return input
     .normalize('NFKC')
@@ -50,7 +38,7 @@ function normalizeForCheck(input: string): string {
     .replace(/[3]/g, 'e')
     .replace(/[4@]/g, 'a')
     .replace(/[5$]/g, 's')
-    .replace(/[^a-z\u0B80-\u0BFF\u0900-\u097F\s]/g, '');
+    .replace(/[^a-z\u0B80-\u0BFF\s]/g, '');
 }
 
 export function checkNickname(raw: string): {
@@ -66,7 +54,7 @@ export function checkNickname(raw: string): {
     return { valid: false, sanitized: sanitized.slice(0, 24), reason: 'too_long' };
   }
 
-  // Allow letters/marks across Latin, Tamil, Devanagari, digits, spaces, underscore, hyphen
+  // Allow letters/marks across Latin and Tamil, digits, spaces, underscore, hyphen
   const validPattern = /^[\p{L}\p{M}\p{N}\s._-]+$/u;
   if (!validPattern.test(sanitized)) {
     return { valid: false, sanitized, reason: 'invalid_chars' };
@@ -82,12 +70,6 @@ export function checkNickname(raw: string): {
   }
 
   for (const term of BLOCKED_TAMIL) {
-    if (sanitized.includes(term) || normalized.includes(term)) {
-      return { valid: false, sanitized, reason: 'profanity' };
-    }
-  }
-
-  for (const term of BLOCKED_HINDI) {
     if (sanitized.includes(term) || normalized.includes(term)) {
       return { valid: false, sanitized, reason: 'profanity' };
     }

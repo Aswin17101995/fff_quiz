@@ -323,7 +323,7 @@ export default function PlayRoomPage() {
               </div>
 
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Each question plays in its own configured language (English, Tamil, or Hindi).
+                Each question plays in its own configured language (English or Tamil).
               </p>
 
               {joinError && <p className="text-xs font-medium text-[#E11D48]">{joinError}</p>}
@@ -366,7 +366,7 @@ export default function PlayRoomPage() {
 
                   <div className="mt-6 pt-5 border-t border-slate-100 dark:border-slate-800">
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Each question uses its own configured language (English, Tamil, or Hindi). Controls stay in English.
+                      Each question uses its own configured language (English or Tamil). Controls stay in English.
                     </p>
                   </div>
                 </div>

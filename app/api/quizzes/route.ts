@@ -11,7 +11,6 @@ import { verifyCsrfRequest } from '@/src/lib/session.ts';
 const LocalizedTextSchema = z.object({
   en: z.string().optional(),
   ta: z.string().optional(),
-  hi: z.string().optional(),
 });
 
 const OptionsTupleSchema = z.tuple([z.string(), z.string(), z.string(), z.string()]);
@@ -19,14 +18,13 @@ const OptionsTupleSchema = z.tuple([z.string(), z.string(), z.string(), z.string
 const QuestionSchema = z.object({
   questionNumber: z.number().int().positive(),
   category: z.string().min(1).max(60).default('General'),
-  language: z.enum(['en', 'ta', 'hi']).default('en'),
+  language: z.enum(['en', 'ta']).default('en'),
   timeLimitSec: z.number().int().min(5).max(120).default(15),
   correctIndex: z.number().int().min(0).max(3),
   prompt: LocalizedTextSchema,
   options: z.object({
     en: OptionsTupleSchema.optional(),
     ta: OptionsTupleSchema.optional(),
-    hi: OptionsTupleSchema.optional(),
   }),
   explanation: LocalizedTextSchema.default({}),
   ocrFlagged: z.boolean().default(false),
@@ -43,7 +41,7 @@ const QuestionSchema = z.object({
           'count_mismatch',
           'missing_translation',
         ]),
-        lang: z.enum(['en', 'ta', 'hi']).optional(),
+        lang: z.enum(['en', 'ta']).optional(),
         message: z.string(),
       })
     )
@@ -53,7 +51,7 @@ const QuestionSchema = z.object({
 const CreateQuizSchema = z.object({
   title: LocalizedTextSchema,
   description: LocalizedTextSchema.default({}),
-  sourceLanguages: z.array(z.enum(['en', 'ta', 'hi'])).min(1),
+  sourceLanguages: z.array(z.enum(['en', 'ta'])).min(1),
   isRanked: z.boolean().default(false),
   isApproved: z.boolean().default(false),
   questions: z.array(QuestionSchema).min(1).max(100),
@@ -107,7 +105,7 @@ export async function POST(req: Request) {
   }
 
   const hasTitle = Boolean(
-    parsed.data.title.en?.trim() || parsed.data.title.ta?.trim() || parsed.data.title.hi?.trim()
+    parsed.data.title.en?.trim() || parsed.data.title.ta?.trim()
   );
   if (!hasTitle) {
     return NextResponse.json({ error: 'Enter a quiz title in at least one language.' }, { status: 400 });

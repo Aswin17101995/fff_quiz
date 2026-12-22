@@ -11,7 +11,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
 
-export type LanguageCode = 'en' | 'ta' | 'hi';
+export type LanguageCode = 'en' | 'ta';
 
 export interface AvatarConfig {
   presetId?: string;
@@ -24,13 +24,11 @@ export interface AvatarConfig {
 export interface LocalizedText {
   en?: string;
   ta?: string;
-  hi?: string;
 }
 
 export interface LocalizedOptions {
   en?: [string, string, string, string];
   ta?: [string, string, string, string];
-  hi?: [string, string, string, string];
 }
 
 export interface QuestionFlag {

@@ -99,7 +99,6 @@ export function HostStudio() {
   // Save quiz metadata
   const [titleEn, setTitleEn] = useState('');
   const [titleTa, setTitleTa] = useState('');
-  const [titleHi, setTitleHi] = useState('');
   const [isRanked, setIsRanked] = useState(true);
   const [approvedChecked, setApprovedChecked] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -162,7 +161,7 @@ export function HostStudio() {
   const handleParse = async () => {
     setParseError('');
     setSaveMessage('');
-    const present = (['en', 'ta', 'hi'] as LanguageCode[]).filter((l) => files[l]);
+    const present = (['en', 'ta'] as LanguageCode[]).filter((l) => files[l]);
     if (present.length === 0) {
       setParseError(t.errors.invalidPdf);
       return;
@@ -279,7 +278,7 @@ export function HostStudio() {
   const handleSaveQuiz = async () => {
     setParseError('');
     setSaveMessage('');
-    if (!titleEn.trim() && !titleTa.trim() && !titleHi.trim()) {
+    if (!titleEn.trim() && !titleTa.trim()) {
       setParseError('Enter a quiz title in at least one language.');
       return;
     }
@@ -295,7 +294,6 @@ export function HostStudio() {
           title: {
             ...(titleEn.trim() ? { en: titleEn.trim() } : {}),
             ...(titleTa.trim() ? { ta: titleTa.trim() } : {}),
-            ...(titleHi.trim() ? { hi: titleHi.trim() } : {}),
           },
           description: {
             en: `${draftQuestions.length} question multilingual quiz`,
@@ -540,7 +538,7 @@ export function HostStudio() {
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="text-slate-500 dark:text-slate-400 mr-1">{t.host.samplesHeading}:</span>
-          {(['en', 'ta', 'hi'] as LanguageCode[]).map((l) => (
+          {(['en', 'ta'] as LanguageCode[]).map((l) => (
             <a
               key={l}
               href={`/api/samples/${l}`}
@@ -652,8 +650,8 @@ export function HostStudio() {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {(['en', 'ta', 'hi'] as LanguageCode[]).map((l) => {
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {(['en', 'ta'] as LanguageCode[]).map((l) => {
                 const file = files[l];
                 return (
                   <label
@@ -742,7 +740,6 @@ export function HostStudio() {
                     >
                       <option value="en">English</option>
                       <option value="ta">Tamil (தமிழ்)</option>
-                      <option value="hi">Hindi (हिन्दी)</option>
                     </select>
                   </div>
                   <textarea
@@ -848,7 +845,7 @@ export function HostStudio() {
                     </button>
                   </div>
                   <div className="inline-flex gap-1">
-                    {(['en', 'ta', 'hi'] as LanguageCode[])
+                    {(['en', 'ta'] as LanguageCode[])
                       .filter((l) => previewUrls[l] || extractionNotes.some((n) => n.lang === l))
                       .map((l) => (
                         <button
@@ -893,7 +890,7 @@ export function HostStudio() {
               {/* Editable Question Cards */}
               <div className="lg:col-span-7 space-y-5">
                 <p className="text-xs text-slate-600 dark:text-slate-400">
-                  Select a language independently for each question. Different questions in the same quiz can use English, Tamil, or Hindi.
+                  Select a language independently for each question. Different questions in the same quiz can use English or Tamil.
                 </p>
 
                 {draftQuestions.map((q, idx) => {
@@ -988,7 +985,6 @@ export function HostStudio() {
                           >
                             <option value="en">English</option>
                             <option value="ta">Tamil (தமிழ்)</option>
-                            <option value="hi">Hindi (हिन्दी)</option>
                           </select>
                         </label>
 
@@ -1052,7 +1048,7 @@ export function HostStudio() {
 
                 {/* Save & Approve Panel */}
                 <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161B22] p-6 space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <input
                       type="text"
                       value={titleEn}
@@ -1065,13 +1061,6 @@ export function HostStudio() {
                       value={titleTa}
                       onChange={(e) => setTitleTa(e.target.value)}
                       placeholder={t.host.quizTitleTa}
-                      className="h-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 text-xs text-slate-900 dark:text-white"
-                    />
-                    <input
-                      type="text"
-                      value={titleHi}
-                      onChange={(e) => setTitleHi(e.target.value)}
-                      placeholder={t.host.quizTitleHi}
                       className="h-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 text-xs text-slate-900 dark:text-white"
                     />
                   </div>

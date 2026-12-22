@@ -9,7 +9,7 @@ export async function GET(
   context: { params: Promise<{ lang: string }> }
 ) {
   const { lang: rawLang } = await context.params;
-  const lang: LanguageCode = rawLang === 'ta' || rawLang === 'hi' ? rawLang : 'en';
+  const lang: LanguageCode = rawLang === 'ta' ? 'ta' : 'en';
   const url = new URL(req.url);
   const format = url.searchParams.get('format');
   const sampleText = getSamplePdfText(lang);
@@ -18,20 +18,20 @@ export async function GET(
     return new Response(sampleText, {
       headers: {
         'Content-Type': 'text/plain; charset=utf-8',
-        'Content-Disposition': `attachment; filename="enna-speed-da-sample-${lang}.txt"`,
+        'Content-Disposition': `attachment; filename="fastest-finger-sample-${lang}.txt"`,
       },
     });
   }
 
   // Generate a real, valid PDF file.
-  // For Tamil/Hindi, standard PDF fonts lack Indic glyphs, so we embed English-transliterated
+  // For Tamil, standard PDF fonts lack Indic glyphs, so we embed English-transliterated
   // structure notes plus downloadable UTF-8 source guidance, while English renders verbatim.
   const pdfDoc = await PDFDocument.create();
   const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const bold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
   const page = pdfDoc.addPage([595, 842]);
 
-  page.drawText(`Enna Speed Da! - Sample Question Sheet (${lang.toUpperCase()})`, {
+  page.drawText(`Fastest Finger - Sample Question Sheet (${lang.toUpperCase()})`, {
     x: 42,
     y: 790,
     size: 14,
@@ -56,9 +56,7 @@ export async function GET(
     }
   } else {
     const note =
-      lang === 'ta'
-        ? 'Tamil UTF-8 sample PDF template. For embedded Tamil font rendering use LibreOffice/Google Docs to export PDF with Noto Sans Tamil, or download the UTF-8 .txt template.'
-        : 'Hindi UTF-8 sample PDF template. For embedded Devanagari font rendering use LibreOffice/Google Docs to export PDF with Noto Sans Devanagari, or download the UTF-8 .txt template.';
+      'Tamil UTF-8 sample PDF template. For embedded Tamil font rendering use LibreOffice/Google Docs to export PDF with Noto Sans Tamil, or download the UTF-8 .txt template.';
     page.drawText(note.slice(0, 92), { x: 42, y: 756, size: 9, font, color: rgb(0.3, 0.35, 0.42) });
     page.drawText(note.slice(92), { x: 42, y: 742, size: 9, font, color: rgb(0.3, 0.35, 0.42) });
 
@@ -82,7 +80,7 @@ export async function GET(
   return new Response(Buffer.from(bytes), {
     headers: {
       'Content-Type': 'application/pdf',
-      'Content-Disposition': `attachment; filename="enna-speed-da-sample-${lang}.pdf"`,
+      'Content-Disposition': `attachment; filename="fastest-finger-sample-${lang}.pdf"`,
       'Cache-Control': 'public, max-age=3600',
     },
   });

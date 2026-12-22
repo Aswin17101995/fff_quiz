@@ -41,14 +41,47 @@ const LETTER_TO_INDEX: Record<string, number> = {
   B: 1,
   C: 2,
   D: 3,
+  // Tamil option markers
+  'அ': 0,
+  'ஆ': 1,
+  'இ': 2,
+  'ஈ': 3,
 };
 
+function mapOptionLetter(raw: string): number | null {
+  const cleaned = raw.trim();
+  const upper = cleaned.toUpperCase();
+  if (upper in LETTER_TO_INDEX) return LETTER_TO_INDEX[upper]!;
+  if (cleaned in LETTER_TO_INDEX) return LETTER_TO_INDEX[cleaned]!;
+  return null;
+}
+
+function detectDominantScriptLang(text: string, fallback: LanguageCode): LanguageCode {
+  const tamilChars = (text.match(/[\u0B80-\u0BFF]/g) ?? []).length;
+  const latinChars = (text.match(/[A-Za-z]/g) ?? []).length;
+  if (tamilChars > 10 && tamilChars * 2 >= latinChars) {
+    return 'ta';
+  }
+  return fallback;
+}
+
+function isNoiseLine(line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed) return true;
+  if (/^(?:Fastest Finger|Enna Speed Da!)\s*[—\-–].*Page\s*\d+/i.test(trimmed)) return true;
+  if (/^Page\s*\d+(\s*of\s*\d+)?$/i.test(trimmed)) return true;
+  if (/^(?:எளிய|மிதமான|சற்றே சவாலான|சவாலான|கடினமான)\s+கேள்விகள்$/u.test(trimmed)) return true;
+  if (/^(?:நடப்பு நிகழ்வு\s+)?குறிப்பு\s*:/u.test(trimmed)) return true;
+  if (/^Note\s*:/i.test(trimmed)) return true;
+  return false;
+}
+
 /**
- * Detects garbled PDF text extraction for Tamil / Hindi or image-only PDFs.
+ * Detects garbled PDF text extraction for Tamil or image-only PDFs.
  * Common failure modes:
  *  - Almost empty text (scanned PDF)
  *  - High ratio of Unicode replacement chars (\uFFFD) or control characters
- *  - Expected Indic script missing completely (e.g., legacy non-Unicode Tamil/Hindi font mapped to Latin junk)
+ *  - Expected Tamil script missing completely (e.g., legacy non-Unicode Tamil font mapped to Latin junk)
  */
 export function detectGarbledOrScannedText(
   text: string,
@@ -84,14 +117,6 @@ export function detectGarbledOrScannedText(
         reason: 'Expected Tamil Unicode glyphs are missing — legacy font encoding suspected.',
       };
     }
-  } else if (lang === 'hi') {
-    const devanagariChars = (contentOnly.match(/[\u0900-\u097F]/g) ?? []).length;
-    if (devanagariChars / Math.max(1, letters) < 0.15) {
-      return {
-        garbled: true,
-        reason: 'Expected Devanagari Unicode glyphs are missing — legacy font encoding suspected.',
-      };
-    }
   }
 
   return { garbled: false };
@@ -124,28 +149,36 @@ export function parseQuestionText(
     .trim();
   if (!normalized) return [];
 
-  // Split inline options like "A) Foo  B) Bar  C) Baz  D) Qux" onto separate lines,
-  // while leaving Answer:/Time:/Category:/Explanation: lines untouched.
+  // Split inline options like "A) Foo  B) Bar  C) Baz  D) Qux" or Tamil "அ) ... ஆ) ..."
+  // onto separate lines, while leaving Answer:/Time:/Category:/Explanation: lines untouched.
+  const metaLineRe =
+    /^(?:Correct\s+Answer|Answer|Correct|Ans|Key|Time\s+Limit|Time|Duration|Timer|Category|Topic|Subject|Explanation|Solution|Note|Hint|சரியான\s+பதில்|பதில்|நேரம்|பிரிவு|விளக்கம்)\s*[:.\-=]/iu;
+
   const lineExpanded = normalized
     .split('\n')
     .map((line) => {
-      if (
-        /^(?:Correct\s+Answer|Answer|Correct|Ans|Key|Time\s+Limit|Time|Duration|Timer|Category|Topic|Subject|Explanation|Solution|Note|Hint)\s*[:.\-=]/i.test(
-          line.trim()
-        )
-      ) {
+      if (metaLineRe.test(line.trim())) {
         return line;
       }
-      return line.replace(/(\S)\s+(?=(?:\([A-D]\)|\[[A-D]\]|[A-D][).:])\s+\S)/gi, '$1\n');
+      return line.replace(
+        /(\S)\s+(?=(?:\([A-D]\)|\[[A-D]\]|[A-D][).:]|[அஆஇஈ][).:])\s+\S)/giu,
+        '$1\n'
+      );
     })
     .join('\n');
 
-  // Primary split: Q1. / Q1) / Q1: / Question 1. / Question 1:
-  const qHeaderRe = /(?:^|\n)\s*(?:Q(?:uestion)?\s*\d+\s*[.):\-])/i;
+  // Primary split: English Q1./Question 1: or Tamil கேள்வி 1:
+  const qHeaderMatchRe =
+    /^(?:Q(?:uestion)?|கேள்வி)\s*(\d+)\s*[.):\-]\s*(.*)$/iu;
+  const qSplitRe =
+    /(?=(?:^|\n)\s*(?:Q(?:uestion)?|கேள்வி)\s*\d+\s*[.):\-])/iu;
+  const qTestRe =
+    /^(?:Q(?:uestion)?|கேள்வி)\s*\d+\s*[.):\-]/iu;
+
   let chunks = lineExpanded
-    .split(/(?=(?:^|\n)\s*Q(?:uestion)?\s*\d+\s*[.):\-])/i)
+    .split(qSplitRe)
     .map((c) => c.trim())
-    .filter((c) => qHeaderRe.test(c));
+    .filter((c) => qTestRe.test(c));
 
   // Fallback split for standard numbered PDFs like "1. What is ...?"
   let usedNumericHeader = false;
@@ -177,7 +210,7 @@ export function parseQuestionText(
 
     const headerMatch = usedNumericHeader
       ? lines[0]?.match(/^(\d{1,3})\s*[.)]\s*(.*)$/)
-      : lines[0]?.match(/^Q(?:uestion)?\s*(\d+)\s*[.):\-]\s*(.*)$/i);
+      : lines[0]?.match(qHeaderMatchRe);
     if (!headerMatch) continue;
 
     const questionNumber = Number.parseInt(headerMatch[1]!, 10);
@@ -187,43 +220,60 @@ export function parseQuestionText(
     let timeLimitSec = 15;
     let category = 'General';
     let explanation = '';
-    let currentSection: 'prompt' | 'option' | 'explanation' = 'prompt';
+    let currentSection: 'prompt' | 'option' | 'explanation' | 'meta' = 'prompt';
     let activeOptIndex = 0;
 
     for (let i = 1; i < lines.length; i++) {
       const line = lines[i]!;
-      const optMatch = line.match(/^(?:\(([A-D])\)|\[([A-D])\]|([A-D])\s*[).:\-])\s*(.+)$/i);
+      if (isNoiseLine(line)) {
+        // Stop appending wrapped continuation lines after a footer/note marker
+        currentSection = 'meta';
+        continue;
+      }
       const answerMatch = line.match(
-        /^(?:Correct\s+Answer|Answer|Correct|Ans|Key)\s*[:.\-=]?\s*\(?([A-D])\)?\b/i
+        /^(?:Correct\s+Answer|Answer|Correct|Ans|Key|சரியான\s+பதில்|பதில்)\s*[:.\-=]?\s*\(?([A-Dஅஆஇஈ])\)?(?:\s*[).:\-]|\b)/iu
       );
-      const timeMatch = line.match(
-        /^(?:Time\s+Limit|Time|Duration|Timer)\s*[:.\-=]?\s*(\d+)\s*(?:s|sec|secs|seconds)?/i
+      const timeAndCatMatch = line.match(
+        /^(?:Time\s+Limit|Time|Duration|Timer|நேரம்)\s*[:.\-=]?\s*(\d+)\s*(?:s|sec|secs|seconds|விநாடிகள்|வினாடிகள்|வி\.)?(?:\s+(?:Category|Topic|Subject|பிரிவு)\s*[:.\-=]\s*(.+))?$/iu
       );
-      const catMatch = line.match(/^(?:Category|Topic|Subject)\s*[:.\-=]\s*(.+)$/i);
-      const expMatch = line.match(/^(?:Explanation|Solution|Note|Hint)\s*[:.\-=]\s*(.+)$/i);
+      const catMatch = line.match(
+        /^(?:Category|Topic|Subject|பிரிவு)\s*[:.\-=]\s*(.+)$/iu
+      );
+      const expMatch = line.match(
+        /^(?:Explanation|Solution|Note|Hint|விளக்கம்)\s*[:.\-=]\s*(.+)$/iu
+      );
+      const optMatch = line.match(
+        /^(?:\(([A-Dஅஆஇஈ])\)|\[([A-Dஅஆஇஈ])\]|([A-Dஅஆஇஈ])\s*[).:\-])\s*(.+)$/iu
+      );
 
       if (answerMatch) {
-        correctIndex = LETTER_TO_INDEX[answerMatch[1]!.toUpperCase()] ?? null;
-      } else if (timeMatch) {
-        const parsed = Number.parseInt(timeMatch[1]!, 10);
-        if (Number.isFinite(parsed) && parsed >= 5 && parsed <= 120) {
-          timeLimitSec = parsed;
+        correctIndex = mapOptionLetter(answerMatch[1]!);
+        currentSection = 'meta';
+      } else if (timeAndCatMatch) {
+        const parsedTime = Number.parseInt(timeAndCatMatch[1]!, 10);
+        if (Number.isFinite(parsedTime) && parsedTime >= 5 && parsedTime <= 120) {
+          timeLimitSec = parsedTime;
         }
+        if (timeAndCatMatch[2]?.trim()) {
+          category = timeAndCatMatch[2].trim();
+        }
+        currentSection = 'meta';
       } else if (catMatch) {
         category = catMatch[1]!.trim() || 'General';
+        currentSection = 'meta';
       } else if (expMatch) {
         explanation = expMatch[1]!.trim();
         currentSection = 'explanation';
       } else if (optMatch) {
-        const letter = (optMatch[1] ?? optMatch[2] ?? optMatch[3] ?? 'A').toUpperCase();
-        const idx = LETTER_TO_INDEX[letter] ?? 0;
+        const letter = optMatch[1] ?? optMatch[2] ?? optMatch[3] ?? 'A';
+        const idx = mapOptionLetter(letter) ?? 0;
         options[idx] = (optMatch[4] ?? '').trim();
         currentSection = 'option';
         activeOptIndex = idx;
       } else {
         if (currentSection === 'prompt') promptParts.push(line);
         else if (currentSection === 'explanation') explanation = `${explanation} ${line}`.trim();
-        else {
+        else if (currentSection === 'option') {
           options[activeOptIndex] = `${options[activeOptIndex]} ${line}`.trim();
         }
       }
@@ -274,14 +324,14 @@ export function parseQuestionText(
 }
 
 /**
- * Merges parsed questions across English, Tamil, and Hindi by question number.
+ * Merges parsed questions across English and Tamil by question number.
  * Flags mismatched counts, mismatched answer keys, missing translations, duplicates, and OCR review items.
  */
 export function mergeMultilingualQuestions(
   byLang: Partial<Record<LanguageCode, ParsedSingleQuestion[]>>,
   ocrUsedLanguages: LanguageCode[]
 ): { questions: MergedQuestionDraft[]; globalWarnings: string[]; summary: ImportSummaryStats } {
-  const presentLangs = (['en', 'ta', 'hi'] as LanguageCode[]).filter(
+  const presentLangs = (['en', 'ta'] as LanguageCode[]).filter(
     (l) => (byLang[l]?.length ?? 0) > 0
   );
   const globalWarnings: string[] = [];
@@ -357,13 +407,14 @@ export function mergeMultilingualQuestions(
     const chosenAnswer =
       answersFound.get('en') ??
       answersFound.get('ta') ??
-      answersFound.get('hi') ??
       0;
 
+    const chosenLang = presentLangs.find((l) => Boolean(prompt[l])) ?? presentLangs[0] ?? 'en';
+    const detectedLang = detectDominantScriptLang(prompt[chosenLang] ?? '', chosenLang);
     merged.push({
       questionNumber: num,
       category,
-      language: presentLangs.find((l) => Boolean(prompt[l])) ?? presentLangs[0] ?? 'en',
+      language: detectedLang,
       timeLimitSec,
       correctIndex: chosenAnswer,
       prompt,
@@ -386,13 +437,12 @@ export function mergeMultilingualQuestions(
   const labels: Record<LanguageCode, string> = {
     en: 'English',
     ta: 'Tamil',
-    hi: 'Hindi',
   };
 
   const summary: ImportSummaryStats = {
     byCategory: Array.from(categoryCounts.entries()).map(([name, count]) => ({ name, count })),
     byTimeLimit: Array.from(timeCounts.entries()).map(([name, count]) => ({ name, count })),
-    byLanguage: (['en', 'ta', 'hi'] as LanguageCode[]).map((lang) => ({
+    byLanguage: (['en', 'ta'] as LanguageCode[]).map((lang) => ({
       lang,
       label: labels[lang],
       count: byLang[lang]?.length ?? 0,

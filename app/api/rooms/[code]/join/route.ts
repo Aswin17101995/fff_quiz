@@ -26,7 +26,7 @@ const AvatarSchema = z.object({
 
 const JoinSchema = z.object({
   nickname: z.string().min(1).max(40),
-  language: z.enum(['en', 'ta', 'hi']).default('en'),
+  language: z.enum(['en', 'ta']).default('en'),
   avatarConfig: AvatarSchema.optional(),
 });
 

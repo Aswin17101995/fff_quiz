@@ -4,7 +4,7 @@ import { getRoom, updatePlayerProfileInRoom } from '@/src/lib/room-engine.ts';
 import { getPlayerSessionFromCookies, verifyCsrfRequest } from '@/src/lib/session.ts';
 
 const ProfileSchema = z.object({
-  language: z.enum(['en', 'ta', 'hi']).optional(),
+  language: z.enum(['en', 'ta']).optional(),
   avatarConfig: z
     .object({
       presetId: z.string().optional(),

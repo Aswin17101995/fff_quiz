@@ -5,15 +5,13 @@
   --font-plus-jakarta: "Plus Jakarta Sans";
   --font-noto-sans: "Noto Sans";
   --font-noto-tamil: "Noto Sans Tamil";
-  --font-noto-devanagari: "Noto Sans Devanagari";
   --font-jetbrains-mono: "JetBrains Mono";
 }
 
 @theme inline {
-  --font-display: var(--font-plus-jakarta), var(--font-noto-sans), var(--font-noto-tamil), var(--font-noto-devanagari), sans-serif;
-  --font-sans: var(--font-noto-sans), var(--font-noto-tamil), var(--font-noto-devanagari), system-ui, sans-serif;
+  --font-display: var(--font-plus-jakarta), var(--font-noto-sans), var(--font-noto-tamil), sans-serif;
+  --font-sans: var(--font-noto-sans), var(--font-noto-tamil), system-ui, sans-serif;
   --font-tamil: var(--font-noto-tamil), var(--font-noto-sans), sans-serif;
-  --font-devanagari: var(--font-noto-devanagari), var(--font-noto-sans), sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 }
 

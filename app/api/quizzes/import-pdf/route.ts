@@ -27,7 +27,7 @@ async function runGeminiPdfOcr(buffer: Buffer, lang: LanguageCode): Promise<stri
     throw new Error('OCR service is not configured.');
   }
 
-  const langLabel = lang === 'ta' ? 'Tamil' : lang === 'hi' ? 'Hindi' : 'English';
+  const langLabel = lang === 'ta' ? 'Tamil' : 'English';
   const base64Pdf = buffer.toString('base64');
 
   const interaction = await ai.interactions.create({
@@ -96,7 +96,7 @@ export async function POST(req: Request) {
     totalPages?: number;
   }> = [];
 
-  for (const lang of ['en', 'ta', 'hi'] as LanguageCode[]) {
+  for (const lang of ['en', 'ta'] as LanguageCode[]) {
     const file = formData.get(lang);
     if (!file || !(file instanceof File) || file.size === 0) continue;
 
@@ -183,7 +183,7 @@ export async function POST(req: Request) {
   const totalFiles = extractionNotes.length;
   if (totalFiles === 0) {
     return NextResponse.json(
-      { error: 'Please upload at least one PDF file (English, Tamil, or Hindi).' },
+      { error: 'Please upload at least one PDF file (English or Tamil).' },
       { status: 400 }
     );
   }

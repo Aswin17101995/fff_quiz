@@ -332,7 +332,6 @@ export interface CreateQuizInput {
     options: {
       en?: [string, string, string, string];
       ta?: [string, string, string, string];
-      hi?: [string, string, string, string];
     };
     explanation: LocalizedText;
     ocrFlagged: boolean;

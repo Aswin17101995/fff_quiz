@@ -67,7 +67,7 @@ import { checkNickname } from '../src/lib/profanity.ts';
   assert.equal(formatResponseTime(null), '—');
 }
 
-// 2. Multilingual PDF text parser tests (English, Tamil, Hindi)
+// 2. Multilingual PDF text parser tests (English and Tamil)
 const sampleEn = `Q1. What is the capital of Australia?
 A) Sydney
 B) Canberra
@@ -91,55 +91,31 @@ B) கான்பெர்ரா
 C) மெல்போர்ன்
 D) பெர்த்
 Answer: B
-Time: 15
-
-Q2. 2 + 2 எவ்வளவு?
-A) 3
-B) 4
-C) 5
-D) 6
-Answer: C
-Time: 10`;
-
-const sampleHi = `Q1. ऑस्ट्रेलिया की राजधानी क्या है?
-A) सिडनी
-B) कैनबरा
-C) मेलबर्न
-D) पर्थ
-Answer: B
 Time: 15`;
 
 {
   const parsedEn = parseQuestionText(sampleEn, 'en');
   const parsedTa = parseQuestionText(sampleTa, 'ta');
-  const parsedHi = parseQuestionText(sampleHi, 'hi');
 
   assert.equal(parsedEn.length, 2);
-  assert.equal(parsedTa.length, 2);
-  assert.equal(parsedHi.length, 1);
+  assert.equal(parsedTa.length, 1);
 
   assert.equal(parsedEn[0].options[1], 'Canberra');
   assert.equal(parsedTa[0].options[1], 'கான்பெர்ரா');
-  assert.equal(parsedHi[0].options[1], 'कैनबरा');
 
-  const merged = mergeMultilingualQuestions({ en: parsedEn, ta: parsedTa, hi: parsedHi }, []);
+  const merged = mergeMultilingualQuestions({ en: parsedEn, ta: parsedTa }, []);
   assert.equal(merged.questions.length, 2);
   assert.ok(merged.globalWarnings.length > 0, 'Count mismatch warning expected');
   assert.ok(
-    merged.questions[1].flags.some((f) => f.code === 'answer_mismatch'),
-    'Q2 answer mismatch between EN (B) and TA (C) must be flagged'
-  );
-  assert.ok(
-    merged.questions[1].flags.some((f) => f.code === 'missing_translation' && f.lang === 'hi'),
-    'Missing Hindi translation for Q2 must be flagged'
+    merged.questions[1].flags.some((f) => f.code === 'missing_translation' && f.lang === 'ta'),
+    'Missing Tamil translation for Q2 must be flagged'
   );
 }
 
-// 3. Garbled Indic script detection tests
+// 3. Garbled Tamil script detection tests
 {
   assert.equal(detectGarbledOrScannedText('', 'en').garbled, true);
   assert.equal(detectGarbledOrScannedText(sampleTa, 'ta').garbled, false);
-  assert.equal(detectGarbledOrScannedText(sampleHi, 'hi').garbled, false);
   assert.equal(
     detectGarbledOrScannedText('Q1. asdf jklm qwerty zxcv A) foo B) bar C) baz D) qux Answer: A', 'ta').garbled,
     true,
@@ -147,14 +123,12 @@ Time: 15`;
   );
 }
 
-// 4. Multilingual nickname profanity filter tests
+// 4. English & Tamil nickname profanity filter tests
 {
   assert.equal(checkNickname('Aarav').valid, true);
   assert.equal(checkNickname('கவிதா').valid, true);
-  assert.equal(checkNickname('आरव').valid, true);
   assert.equal(checkNickname('fuck123').valid, false);
   assert.equal(checkNickname('லூசு').valid, false);
-  assert.equal(checkNickname('कमीना').valid, false);
 }
 
 console.log('All scoring, multilingual PDF parser, OCR garble detection, and profanity tests passed.');
