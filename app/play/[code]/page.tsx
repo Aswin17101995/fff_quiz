@@ -9,6 +9,7 @@ import {
   Circle,
   Diamond,
   Lock,
+  Pencil,
   Square,
   Triangle,
   Volume2,
@@ -23,13 +24,14 @@ import {
 import { useApp } from '@/components/AppProvider';
 import { useRoomStream } from '@/hooks/useRoomStream';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
+import { AvatarPickerModal } from '@/components/AvatarPickerModal';
 import { TimerRing } from '@/components/TimerRing';
 import { PodiumDisplay, DualStandingsView, StandingsList } from '@/components/PodiumAndStandings';
 import { apiFetch } from '@/src/lib/api-client';
 import { LANGUAGE_META, pickLocalizedOptions, pickLocalizedText } from '@/src/lib/i18n';
 import { formatResponseTime } from '@/src/lib/scoring';
 import { playSound } from '@/src/lib/sound';
-import type { LanguageCode } from '@/src/db/schema';
+import type { AvatarConfig, LanguageCode } from '@/src/db/schema';
 import type { RoomSnapshot } from '@/src/lib/room-engine';
 
 const OPTION_STYLES = [
@@ -71,8 +73,12 @@ export default function PlayRoomPage() {
     nickname,
     setNickname,
     avatar,
+    setAvatar,
+    saveProfileToServer,
     user,
   } = useApp();
+
+  const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
 
   const { snapshot, connected, notFound, kicked, serverOffsetMs, reconnect, applySnapshot } =
     useRoomStream(code, 'player');
@@ -191,10 +197,18 @@ export default function PlayRoomPage() {
     }
   };
 
-  const handleLanguageChange = async (_nextLang: LanguageCode) => {
-    // Question language is configured independently per question.
+  const handleAvatarSave = async (nextAvatar: AvatarConfig) => {
+    setAvatar(nextAvatar);
+    if (user) {
+      await saveProfileToServer({ avatarConfig: nextAvatar });
+    }
+    if (snapshot?.me) {
+      await apiFetch(`/api/rooms/${code}/profile`, {
+        method: 'POST',
+        body: JSON.stringify({ avatarConfig: nextAvatar }),
+      }).catch(() => {});
+    }
   };
-  void handleLanguageChange;
 
   if (notFound) {
     return (
@@ -311,7 +325,18 @@ export default function PlayRoomPage() {
 
             <form onSubmit={handleJoinFromLink} className="mt-6 space-y-4">
               <div className="flex items-center gap-3">
-                <PlayerAvatar config={avatar} size={48} />
+                <button
+                  type="button"
+                  onClick={() => setAvatarPickerOpen(true)}
+                  aria-label="Choose avatar"
+                  title="Change avatar"
+                  className="relative shrink-0 rounded-full cursor-pointer group focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                >
+                  <PlayerAvatar config={avatar} size={52} />
+                  <span className="absolute -bottom-0.5 -right-0.5 h-5 w-5 rounded-full bg-[#2563EB] text-white inline-flex items-center justify-center ring-2 ring-white dark:ring-[#161B22] group-hover:scale-105 transition-transform">
+                    <Pencil className="w-2.5 h-2.5" />
+                  </span>
+                </button>
                 <input
                   type="text"
                   maxLength={24}
@@ -350,11 +375,30 @@ export default function PlayRoomPage() {
                 className="space-y-6"
               >
                 <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161B22] p-6 sm:p-8 text-center">
-                  <PlayerAvatar config={snapshot.me!.avatarConfig} size={84} className="mx-auto" />
+                  <button
+                    type="button"
+                    onClick={() => setAvatarPickerOpen(true)}
+                    aria-label="Change avatar"
+                    title="Change avatar"
+                    className="relative mx-auto inline-flex rounded-full cursor-pointer group focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                  >
+                    <PlayerAvatar config={snapshot.me!.avatarConfig} size={88} />
+                    <span className="absolute bottom-0 right-0 h-7 w-7 rounded-full bg-[#2563EB] text-white inline-flex items-center justify-center ring-2 ring-white dark:ring-[#161B22] group-hover:scale-105 transition-transform">
+                      <Pencil className="w-3.5 h-3.5" />
+                    </span>
+                  </button>
                   <h1 className="mt-4 text-2xl font-bold text-slate-900 dark:text-white">
                     {snapshot.me!.nickname}
                   </h1>
-                  <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+                  <button
+                    type="button"
+                    onClick={() => setAvatarPickerOpen(true)}
+                    className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    <Pencil className="w-3 h-3" />
+                    <span>Change avatar</span>
+                  </button>
+                  <p className="mt-3 text-sm text-slate-600 dark:text-slate-400">
                     {t.room.waitingForHost}
                   </p>
 
@@ -677,6 +721,13 @@ export default function PlayRoomPage() {
           </AnimatePresence>
         )}
       </main>
+
+      <AvatarPickerModal
+        open={avatarPickerOpen}
+        value={snapshot?.me?.avatarConfig ?? avatar}
+        onClose={() => setAvatarPickerOpen(false)}
+        onSave={handleAvatarSave}
+      />
     </div>
   );
 }

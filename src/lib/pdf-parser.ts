@@ -217,7 +217,7 @@ export function parseQuestionText(
     const promptParts: string[] = headerMatch[2] ? [headerMatch[2].trim()] : [];
     const options: [string, string, string, string] = ['', '', '', ''];
     let correctIndex: number | null = null;
-    let timeLimitSec = 15;
+    let timeLimitSec = 60;
     let category = 'General';
     let explanation = '';
     let currentSection: 'prompt' | 'option' | 'explanation' | 'meta' = 'prompt';
@@ -366,7 +366,7 @@ export function mergeMultilingualQuestions(
     const answersFound = new Map<LanguageCode, number>();
 
     let category = 'General';
-    let timeLimitSec = 15;
+    let timeLimitSec = 60;
     let ocrFlagged = false;
 
     for (const l of presentLangs) {
@@ -384,7 +384,7 @@ export function mergeMultilingualQuestions(
       options[l] = q.options;
       if (q.explanation) explanation[l] = q.explanation;
       if (q.category && q.category !== 'General' && category === 'General') category = q.category;
-      if (q.timeLimitSec && timeLimitSec === 15) timeLimitSec = q.timeLimitSec;
+      if (q.timeLimitSec && timeLimitSec === 60) timeLimitSec = q.timeLimitSec;
       if (q.ocrFlagged) ocrFlagged = true;
       flags.push(...q.flags);
 

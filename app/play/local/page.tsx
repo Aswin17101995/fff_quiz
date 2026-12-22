@@ -12,6 +12,7 @@ import {
   Circle,
   Diamond,
   Moon,
+  Pencil,
   Play,
   RotateCcw,
   Square,
@@ -23,11 +24,12 @@ import {
 } from 'lucide-react';
 import { useApp } from '@/components/AppProvider';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
+import { AvatarPickerModal } from '@/components/AvatarPickerModal';
 import { TimerRing } from '@/components/TimerRing';
 import { LANGUAGE_META, pickLocalizedOptions, pickLocalizedText } from '@/src/lib/i18n';
 import { calculateScore, formatResponseTime } from '@/src/lib/scoring';
 import { playSound } from '@/src/lib/sound';
-import type { LanguageCode, LocalizedOptions, LocalizedText } from '@/src/db/schema';
+import type { AvatarConfig, LanguageCode, LocalizedOptions, LocalizedText } from '@/src/db/schema';
 
 interface LocalQuestion {
   id: number;
@@ -80,7 +82,8 @@ function LocalPlayInner() {
   const searchParams = useSearchParams();
   const initialQuizId = searchParams.get('quizId');
 
-  const { t, theme, toggleTheme, muted, toggleMute, avatar, nickname } = useApp();
+  const { t, theme, toggleTheme, muted, toggleMute, avatar, setAvatar, saveProfileToServer, user, nickname } = useApp();
+  const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
 
   const [quizzes, setQuizzes] = useState<LocalQuizSummary[]>([]);
   const [loadingList, setLoadingList] = useState(true);
@@ -351,12 +354,23 @@ function LocalPlayInner() {
                     Play immediately with the same 500 + 500 speed bonus timer—no sign-in or room code needed.
                   </p>
                 </div>
-                <div className="flex items-center gap-2.5">
-                  <PlayerAvatar config={avatar} size={44} />
-                  <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-                    {nickname || 'Player'}
-                  </span>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setAvatarPickerOpen(true)}
+                  aria-label="Change avatar"
+                  className="flex items-center gap-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#161B22] px-3 py-2 hover:border-[#2563EB] transition-colors cursor-pointer"
+                >
+                  <PlayerAvatar config={avatar} size={40} />
+                  <div className="text-left">
+                    <div className="text-sm font-semibold text-slate-800 dark:text-slate-100 leading-tight">
+                      {nickname || 'Player'}
+                    </div>
+                    <div className="inline-flex items-center gap-1 text-[11px] font-medium text-[#2563EB] dark:text-[#93C5FD]">
+                      <Pencil className="w-2.5 h-2.5" />
+                      <span>Change avatar</span>
+                    </div>
+                  </div>
+                </button>
               </div>
 
               {loadingList ? (
@@ -630,6 +644,18 @@ function LocalPlayInner() {
           )}
         </AnimatePresence>
       </main>
+
+      <AvatarPickerModal
+        open={avatarPickerOpen}
+        value={avatar}
+        onClose={() => setAvatarPickerOpen(false)}
+        onSave={async (next: AvatarConfig) => {
+          setAvatar(next);
+          if (user) {
+            await saveProfileToServer({ avatarConfig: next });
+          }
+        }}
+      />
     </div>
   );
 }

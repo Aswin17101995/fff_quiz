@@ -87,7 +87,7 @@ export const questions = pgTable(
     questionNumber: integer('question_number').notNull(),
     category: text('category').notNull().default('General'),
     language: text('language').$type<LanguageCode>().notNull().default('en'),
-    timeLimitSec: integer('time_limit_sec').notNull().default(15),
+    timeLimitSec: integer('time_limit_sec').notNull().default(60),
     correctIndex: integer('correct_index').notNull(), // 0=A, 1=B, 2=C, 3=D
     prompt: jsonb('prompt').$type<LocalizedText>().notNull(),
     options: jsonb('options').$type<LocalizedOptions>().notNull(),

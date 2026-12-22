@@ -3,14 +3,15 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { ArrowRight, Play, Radio, Trophy, Users } from 'lucide-react';
+import { ArrowRight, Pencil, Play, Radio, Trophy, Users } from 'lucide-react';
 import { TopNav } from '@/components/TopNav';
 import { ControlsStrip } from '@/components/ControlsStrip';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
+import { AvatarPickerModal } from '@/components/AvatarPickerModal';
 import { useApp } from '@/components/AppProvider';
 import { apiFetch } from '@/src/lib/api-client';
 import { LANGUAGE_META, pickLocalizedText } from '@/src/lib/i18n';
-import type { LanguageCode, LocalizedText } from '@/src/db/schema';
+import type { AvatarConfig, LanguageCode, LocalizedText } from '@/src/db/schema';
 
 interface PublicQuizItem {
   id: number;
@@ -33,7 +34,9 @@ interface ActiveRoomSummary {
 
 export default function HomePage() {
   const router = useRouter();
-  const { t, nickname, setNickname, avatar, user } = useApp();
+  const { t, nickname, setNickname, avatar, setAvatar, saveProfileToServer, user } = useApp();
+
+  const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
 
   const [roomCode, setRoomCode] = useState('');
   const [joinError, setJoinError] = useState('');
@@ -269,9 +272,18 @@ export default function HomePage() {
                     {t.hero.nicknameLabel}
                   </label>
                   <div className="flex items-center gap-3">
-                    <Link href="/avatar" aria-label={t.nav.avatar} className="shrink-0">
-                      <PlayerAvatar config={avatar} size={46} />
-                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => setAvatarPickerOpen(true)}
+                      aria-label="Choose avatar"
+                      title="Change avatar"
+                      className="relative shrink-0 rounded-full cursor-pointer group focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                    >
+                      <PlayerAvatar config={avatar} size={48} />
+                      <span className="absolute -bottom-0.5 -right-0.5 h-5 w-5 rounded-full bg-[#2563EB] text-white inline-flex items-center justify-center ring-2 ring-white dark:ring-[#161B22] group-hover:scale-105 transition-transform">
+                        <Pencil className="w-2.5 h-2.5" />
+                      </span>
+                    </button>
                     <input
                       id="nickname"
                       type="text"
@@ -444,6 +456,18 @@ export default function HomePage() {
           )}
         </section>
       </main>
+
+      <AvatarPickerModal
+        open={avatarPickerOpen}
+        value={avatar}
+        onClose={() => setAvatarPickerOpen(false)}
+        onSave={async (next: AvatarConfig) => {
+          setAvatar(next);
+          if (user) {
+            await saveProfileToServer({ avatarConfig: next });
+          }
+        }}
+      />
     </div>
   );
 }

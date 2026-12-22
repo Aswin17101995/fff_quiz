@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check } from 'lucide-react';
 import { useApp } from './AppProvider';
 import { PlayerAvatar } from './PlayerAvatar';
@@ -18,6 +18,10 @@ export function AvatarStudio() {
   const [draft, setDraft] = useState<AvatarConfig>(avatar);
   const [savedNotice, setSavedNotice] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setDraft(avatar);
+  }, [avatar]);
 
   const handleSave = async () => {
     setSaving(true);

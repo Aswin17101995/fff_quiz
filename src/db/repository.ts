@@ -383,6 +383,37 @@ export async function createQuizWithQuestions(input: CreateQuizInput) {
   }
 }
 
+export async function deleteQuizById(
+  quizId: number,
+  hostUserId: number
+): Promise<{ status: 'deleted' | 'not_found' | 'forbidden' }> {
+  try {
+    const [existing] = await db
+      .select({
+        id: quizzes.id,
+        hostUserId: quizzes.hostUserId,
+        isSeeded: quizzes.isSeeded,
+      })
+      .from(quizzes)
+      .where(eq(quizzes.id, quizId))
+      .limit(1);
+
+    if (!existing) {
+      return { status: 'not_found' };
+    }
+
+    if (existing.isSeeded || existing.hostUserId !== hostUserId) {
+      return { status: 'forbidden' };
+    }
+
+    await db.delete(quizzes).where(eq(quizzes.id, quizId));
+    return { status: 'deleted' };
+  } catch (error) {
+    console.error('Failed to delete quiz:', error);
+    throw new Error('Failed to delete quiz from database.', { cause: error });
+  }
+}
+
 export async function recordGameRoom(params: {
   code: string;
   quizId: number;

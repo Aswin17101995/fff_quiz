@@ -38,7 +38,7 @@ export const SEED_QUIZZES: SeedQuiz[] = [
         questionNumber: 1,
         category: 'Geography',
         language: 'ta',
-        timeLimitSec: 15,
+        timeLimitSec: 60,
         correctIndex: 1,
         prompt: {
           en: 'What is the capital of Australia?',
@@ -57,7 +57,7 @@ export const SEED_QUIZZES: SeedQuiz[] = [
         questionNumber: 2,
         category: 'Space',
         language: 'en',
-        timeLimitSec: 15,
+        timeLimitSec: 60,
         correctIndex: 2,
         prompt: {
           en: 'Which planet in our solar system has the largest ring system?',
@@ -76,7 +76,7 @@ export const SEED_QUIZZES: SeedQuiz[] = [
         questionNumber: 3,
         category: 'Science',
         language: 'en',
-        timeLimitSec: 15,
+        timeLimitSec: 60,
         correctIndex: 0,
         prompt: {
           en: 'Which element has the chemical symbol Au?',
@@ -95,7 +95,7 @@ export const SEED_QUIZZES: SeedQuiz[] = [
         questionNumber: 4,
         category: 'Heritage',
         language: 'ta',
-        timeLimitSec: 15,
+        timeLimitSec: 60,
         correctIndex: 3,
         prompt: {
           en: 'Which ancient Tamil text is celebrated as the Universal Veda (Ulaga Podhumarai)?',
@@ -114,7 +114,7 @@ export const SEED_QUIZZES: SeedQuiz[] = [
         questionNumber: 5,
         category: 'Technology',
         language: 'en',
-        timeLimitSec: 12,
+        timeLimitSec: 60,
         correctIndex: 1,
         prompt: {
           en: 'Which HTTP protocol mechanism streams one-way live updates over EventSource?',
@@ -133,7 +133,7 @@ export const SEED_QUIZZES: SeedQuiz[] = [
         questionNumber: 6,
         category: 'Geography',
         language: 'ta',
-        timeLimitSec: 15,
+        timeLimitSec: 60,
         correctIndex: 2,
         prompt: {
           en: 'Which river is known as the longest river in India?',
@@ -157,8 +157,8 @@ export const SEED_QUIZZES: SeedQuiz[] = [
       ta: 'அறிவியல் மற்றும் வேகப் போட்டி',
     },
     description: {
-      en: 'Rapid-fire physics, biology, and computing questions with 12-second timers.',
-      ta: '12 விநாடி நேரத்துடன் இயற்பியல், உயிரியல் மற்றும் கணினி கேள்விகள்.',
+      en: 'Rapid-fire physics, biology, and computing questions with 60-second timers.',
+      ta: '60 விநாடி நேரத்துடன் இயற்பியல், உயிரியல் மற்றும் கணினி கேள்விகள்.',
     },
     sourceLanguages: ['en', 'ta'],
     isRanked: true,
@@ -167,7 +167,7 @@ export const SEED_QUIZZES: SeedQuiz[] = [
         questionNumber: 1,
         category: 'Physics',
         language: 'en',
-        timeLimitSec: 12,
+        timeLimitSec: 60,
         correctIndex: 0,
         prompt: {
           en: 'At approximately what speed does light travel in a vacuum?',
@@ -186,7 +186,7 @@ export const SEED_QUIZZES: SeedQuiz[] = [
         questionNumber: 2,
         category: 'Biology',
         language: 'ta',
-        timeLimitSec: 12,
+        timeLimitSec: 60,
         correctIndex: 3,
         prompt: {
           en: 'Which organelle is commonly called the powerhouse of the cell?',
@@ -205,7 +205,7 @@ export const SEED_QUIZZES: SeedQuiz[] = [
         questionNumber: 3,
         category: 'Space',
         language: 'en',
-        timeLimitSec: 12,
+        timeLimitSec: 60,
         correctIndex: 1,
         prompt: {
           en: 'What was the name of India’s first lunar lander to touch down near the Moon’s south pole?',
@@ -224,7 +224,7 @@ export const SEED_QUIZZES: SeedQuiz[] = [
         questionNumber: 4,
         category: 'Computing',
         language: 'en',
-        timeLimitSec: 12,
+        timeLimitSec: 60,
         correctIndex: 2,
         prompt: {
           en: 'Which HTTP status code means "Too Many Requests" due to rate limiting?',
@@ -243,7 +243,7 @@ export const SEED_QUIZZES: SeedQuiz[] = [
         questionNumber: 5,
         category: 'Chemistry',
         language: 'ta',
-        timeLimitSec: 15,
+        timeLimitSec: 60,
         correctIndex: 1,
         prompt: {
           en: 'What is the most abundant gas in Earth’s atmosphere?',

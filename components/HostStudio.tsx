@@ -40,6 +40,7 @@ interface HostQuizRow {
   isRanked: boolean;
   isApproved: boolean;
   isSeeded: boolean;
+  hostUserId: number | null;
   questionCount: number;
 }
 
@@ -79,6 +80,9 @@ export function HostStudio() {
   const [loadingQuizzes, setLoadingQuizzes] = useState(false);
   const [launchingId, setLaunchingId] = useState<number | null>(null);
   const [launchError, setLaunchError] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [libraryMessage, setLibraryMessage] = useState('');
 
   // Upload & Parse state
   const [files, setFiles] = useState<Partial<Record<LanguageCode, File>>>({});
@@ -259,7 +263,7 @@ export function HostStudio() {
         questionNumber: nextNum,
         category: 'General',
         language: 'en',
-        timeLimitSec: 15,
+        timeLimitSec: 60,
         correctIndex: 0,
         prompt: { en: '', ta: '', hi: '' },
         options: {
@@ -343,6 +347,29 @@ export function HostStudio() {
       setLaunchError(t.errors.generic);
     } finally {
       setLaunchingId(null);
+    }
+  };
+
+  const handleDeleteQuiz = async (quizId: number) => {
+    setDeletingId(quizId);
+    setLaunchError('');
+    setLibraryMessage('');
+    try {
+      const res = await apiFetch(`/api/quizzes/${quizId}`, {
+        method: 'DELETE',
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setLaunchError(data.error || 'Unable to delete quiz.');
+        return;
+      }
+      setQuizzes((prev) => prev.filter((q) => q.id !== quizId));
+      setConfirmDeleteId(null);
+      setLibraryMessage('Quiz deleted.');
+    } catch {
+      setLaunchError('Unable to delete quiz.');
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -575,6 +602,13 @@ export function HostStudio() {
         </div>
       )}
 
+      {libraryMessage && (
+        <div className="rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 p-4 text-xs font-semibold text-emerald-900 dark:text-emerald-200 inline-flex items-center gap-2 w-full">
+          <CheckCircle2 className="w-4 h-4" />
+          <span>{libraryMessage}</span>
+        </div>
+      )}
+
       {launchError && (
         <div role="alert" className="rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 p-4 text-xs font-semibold text-rose-900 dark:text-rose-200 flex items-center gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -609,30 +643,71 @@ export function HostStudio() {
                   </h3>
                 </div>
 
-                {quiz.isApproved && (
-                  <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
-                    <button
-                      type="button"
-                      disabled={launchingId === quiz.id}
-                      onClick={() => void launchRoom(quiz.id, false)}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
-                    >
-                      <Play className="w-3.5 h-3.5" />
-                      <span>{t.host.casualMode}</span>
-                    </button>
-                    {quiz.isRanked && (
-                      <button
-                        type="button"
-                        disabled={launchingId === quiz.id}
-                        onClick={() => void launchRoom(quiz.id, true)}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold cursor-pointer"
-                      >
-                        <Play className="w-3.5 h-3.5 fill-current" />
-                        <span>{t.host.rankedMode}</span>
-                      </button>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {quiz.isApproved && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={launchingId === quiz.id || deletingId === quiz.id}
+                          onClick={() => void launchRoom(quiz.id, false)}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                        >
+                          <Play className="w-3.5 h-3.5" />
+                          <span>{t.host.casualMode}</span>
+                        </button>
+                        {quiz.isRanked && (
+                          <button
+                            type="button"
+                            disabled={launchingId === quiz.id || deletingId === quiz.id}
+                            onClick={() => void launchRoom(quiz.id, true)}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold cursor-pointer"
+                          >
+                            <Play className="w-3.5 h-3.5 fill-current" />
+                            <span>{t.host.rankedMode}</span>
+                          </button>
+                        )}
+                      </>
                     )}
                   </div>
-                )}
+
+                  {!quiz.isSeeded && user && quiz.hostUserId === user.id && (
+                    confirmDeleteId === quiz.id ? (
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={deletingId === quiz.id}
+                          onClick={() => void handleDeleteQuiz(quiz.id)}
+                          className="px-3 py-1.5 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
+                        >
+                          {deletingId === quiz.id ? 'Deleting…' : 'Confirm'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={deletingId === quiz.id}
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={deletingId === quiz.id}
+                        onClick={() => {
+                          setLaunchError('');
+                          setLibraryMessage('');
+                          setConfirmDeleteId(quiz.id);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-rose-200 dark:border-rose-900/60 text-xs font-semibold text-[#E11D48] dark:text-[#FB7185] hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Delete</span>
+                      </button>
+                    )
+                  )}
+                </div>
               </article>
             ))
           )}
@@ -1019,7 +1094,7 @@ export function HostStudio() {
                                 ...item,
                                 timeLimitSec: Math.max(
                                   5,
-                                  Math.min(120, Number.parseInt(e.target.value || '15', 10))
+                                  Math.min(120, Number.parseInt(e.target.value || '60', 10))
                                 ),
                               }))
                             }
