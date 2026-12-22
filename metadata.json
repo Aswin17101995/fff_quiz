@@ -1,0 +1,6 @@
+{
+  "name": "Fastest Finger First",
+  "description": "Multilingual real-time multiplayer quiz game in English, Tamil, and Hindi with Server-Sent Events, PDF question import with OCR fallback, custom avatars, and global ranked leaderboards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

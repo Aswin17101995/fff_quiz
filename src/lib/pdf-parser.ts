@@ -1,0 +1,365 @@
+import type { LanguageCode, LocalizedOptions, LocalizedText, QuestionFlag } from '@/src/db/schema.ts';
+
+export interface ParsedSingleQuestion {
+  questionNumber: number;
+  prompt: string;
+  options: [string, string, string, string];
+  correctIndex: number | null;
+  timeLimitSec: number;
+  category: string;
+  explanation: string;
+  rawBlock: string;
+  flags: QuestionFlag[];
+  ocrFlagged: boolean;
+}
+
+export interface MergedQuestionDraft {
+  questionNumber: number;
+  category: string;
+  timeLimitSec: number;
+  correctIndex: number;
+  prompt: LocalizedText;
+  options: LocalizedOptions;
+  explanation: LocalizedText;
+  ocrFlagged: boolean;
+  needsReview: boolean;
+  flags: QuestionFlag[];
+}
+
+export interface ImportSummaryStats {
+  byCategory: Array<{ name: string; count: number }>;
+  byTimeLimit: Array<{ name: string; count: number }>;
+  byLanguage: Array<{ lang: LanguageCode; label: string; count: number; ocrUsed: boolean }>;
+  totalQuestions: number;
+  flaggedCount: number;
+  ocrUsedLanguages: LanguageCode[];
+}
+
+const LETTER_TO_INDEX: Record<string, number> = {
+  A: 0,
+  B: 1,
+  C: 2,
+  D: 3,
+};
+
+/**
+ * Detects garbled PDF text extraction for Tamil / Hindi or image-only PDFs.
+ * Common failure modes:
+ *  - Almost empty text (scanned PDF)
+ *  - High ratio of Unicode replacement chars (\uFFFD) or control characters
+ *  - Expected Indic script missing completely (e.g., legacy non-Unicode Tamil/Hindi font mapped to Latin junk)
+ */
+export function detectGarbledOrScannedText(
+  text: string,
+  lang: LanguageCode
+): { garbled: boolean; reason?: string } {
+  const trimmed = text.trim();
+  if (trimmed.length < 35) {
+    return { garbled: true, reason: 'Near-empty text extracted (likely scanned or image-only PDF).' };
+  }
+
+  const replacementCount = (trimmed.match(/\uFFFD/g) ?? []).length;
+  const controlCount = (trimmed.match(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g) ?? []).length;
+  if (replacementCount / trimmed.length > 0.02 || controlCount / trimmed.length > 0.02) {
+    return { garbled: true, reason: 'Corrupted character encoding detected in PDF text layer.' };
+  }
+
+  // Strip English field labels before checking script ratios
+  const contentOnly = trimmed
+    .replace(/\bQ\d+[.)]/gi, '')
+    .replace(/^[A-D][).]/gm, '')
+    .replace(/\b(Answer|Time|Category|Explanation)\s*:/gi, '');
+
+  const letters = (contentOnly.match(/[\p{L}]/gu) ?? []).length;
+  if (letters === 0) {
+    return { garbled: true, reason: 'No readable letters found in PDF text layer.' };
+  }
+
+  if (lang === 'ta') {
+    const tamilChars = (contentOnly.match(/[\u0B80-\u0BFF]/g) ?? []).length;
+    if (tamilChars / Math.max(1, letters) < 0.15) {
+      return {
+        garbled: true,
+        reason: 'Expected Tamil Unicode glyphs are missing — legacy font encoding suspected.',
+      };
+    }
+  } else if (lang === 'hi') {
+    const devanagariChars = (contentOnly.match(/[\u0900-\u097F]/g) ?? []).length;
+    if (devanagariChars / Math.max(1, letters) < 0.15) {
+      return {
+        garbled: true,
+        reason: 'Expected Devanagari Unicode glyphs are missing — legacy font encoding suspected.',
+      };
+    }
+  }
+
+  return { garbled: false };
+}
+
+/**
+ * Parses formatted quiz text for one language.
+ * Field labels remain in English across every language file:
+ *   Q1. Question text
+ *   A) Option A
+ *   B) Option B
+ *   C) Option C
+ *   D) Option D
+ *   Answer: B
+ *   Time: 15
+ *   Category: Geography (optional)
+ *   Explanation: ... (optional)
+ */
+export function parseQuestionText(
+  rawText: string,
+  lang: LanguageCode,
+  ocrFlagged = false
+): ParsedSingleQuestion[] {
+  const normalized = rawText.replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
+  if (!normalized) return [];
+
+  // Split on lines starting with Q<number>. or Q<number>) or Q<number>:
+  const chunks = normalized
+    .split(/(?=(?:^|\n)\s*Q\s*\d+\s*[.):\-])/i)
+    .map((c) => c.trim())
+    .filter((c) => /^Q\s*\d+\s*[.):\-]/i.test(c));
+
+  const seenNumbers = new Map<number, number>();
+  const results: ParsedSingleQuestion[] = [];
+
+  for (const block of chunks) {
+    const flags: QuestionFlag[] = [];
+    if (ocrFlagged) {
+      flags.push({
+        code: 'ocr_review',
+        lang,
+        message: 'Extracted via OCR fallback — please verify wording and script accuracy.',
+      });
+    }
+
+    const lines = block
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0);
+
+    const headerMatch = lines[0]?.match(/^Q\s*(\d+)\s*[.):\-]\s*(.*)$/i);
+    if (!headerMatch) continue;
+
+    const questionNumber = Number.parseInt(headerMatch[1]!, 10);
+    let promptParts: string[] = headerMatch[2] ? [headerMatch[2].trim()] : [];
+    const options: [string, string, string, string] = ['', '', '', ''];
+    let correctIndex: number | null = null;
+    let timeLimitSec = 15;
+    let category = 'General';
+    let explanation = '';
+    let currentSection: 'prompt' | 'option' | 'explanation' = 'prompt';
+    let activeOptIndex = 0;
+
+    for (let i = 1; i < lines.length; i++) {
+      const line = lines[i]!;
+      const optMatch = line.match(/^([A-D])\s*[).:\-]\s*(.+)$/i);
+      const answerMatch = line.match(/^Answer\s*:\s*([A-D])/i);
+      const timeMatch = line.match(/^Time\s*:\s*(\d+)/i);
+      const catMatch = line.match(/^Category\s*:\s*(.+)$/i);
+      const expMatch = line.match(/^Explanation\s*:\s*(.+)$/i);
+
+      if (optMatch) {
+        const idx = LETTER_TO_INDEX[optMatch[1]!.toUpperCase()] ?? 0;
+        options[idx] = optMatch[2]!.trim();
+        currentSection = 'option';
+        activeOptIndex = idx;
+      } else if (answerMatch) {
+        correctIndex = LETTER_TO_INDEX[answerMatch[1]!.toUpperCase()] ?? null;
+      } else if (timeMatch) {
+        const parsed = Number.parseInt(timeMatch[1]!, 10);
+        if (Number.isFinite(parsed) && parsed >= 5 && parsed <= 120) {
+          timeLimitSec = parsed;
+        }
+      } else if (catMatch) {
+        category = catMatch[1]!.trim() || 'General';
+      } else if (expMatch) {
+        explanation = expMatch[1]!.trim();
+        currentSection = 'explanation';
+      } else {
+        if (currentSection === 'prompt') promptParts.push(line);
+        else if (currentSection === 'explanation') explanation = `${explanation} ${line}`.trim();
+        else {
+          options[activeOptIndex] = `${options[activeOptIndex]} ${line}`.trim();
+        }
+      }
+    }
+
+    const prompt = promptParts.join(' ').trim();
+    if (!prompt || options.some((o) => !o.trim())) {
+      flags.push({
+        code: 'unreadable',
+        lang,
+        message: `Question ${questionNumber} (${lang.toUpperCase()}) is missing prompt or one or more options (A–D).`,
+      });
+    }
+
+    if (correctIndex === null) {
+      flags.push({
+        code: 'missing_answer',
+        lang,
+        message: `Question ${questionNumber} (${lang.toUpperCase()}) is missing an Answer: A/B/C/D line.`,
+      });
+    }
+
+    const prevCount = seenNumbers.get(questionNumber) ?? 0;
+    if (prevCount > 0) {
+      flags.push({
+        code: 'duplicate',
+        lang,
+        message: `Duplicate question number Q${questionNumber} found in ${lang.toUpperCase()} PDF.`,
+      });
+    }
+    seenNumbers.set(questionNumber, prevCount + 1);
+
+    results.push({
+      questionNumber,
+      prompt,
+      options,
+      correctIndex,
+      timeLimitSec,
+      category,
+      explanation,
+      rawBlock: block,
+      flags,
+      ocrFlagged,
+    });
+  }
+
+  return results;
+}
+
+/**
+ * Merges parsed questions across English, Tamil, and Hindi by question number.
+ * Flags mismatched counts, mismatched answer keys, missing translations, duplicates, and OCR review items.
+ */
+export function mergeMultilingualQuestions(
+  byLang: Partial<Record<LanguageCode, ParsedSingleQuestion[]>>,
+  ocrUsedLanguages: LanguageCode[]
+): { questions: MergedQuestionDraft[]; globalWarnings: string[]; summary: ImportSummaryStats } {
+  const presentLangs = (['en', 'ta', 'hi'] as LanguageCode[]).filter(
+    (l) => (byLang[l]?.length ?? 0) > 0
+  );
+  const globalWarnings: string[] = [];
+
+  if (presentLangs.length > 1) {
+    const counts = presentLangs.map((l) => byLang[l]!.length);
+    const uniqueCounts = new Set(counts);
+    if (uniqueCounts.size > 1) {
+      globalWarnings.push(
+        `Question count mismatch across languages: ${presentLangs
+          .map((l) => `${l.toUpperCase()}=${byLang[l]!.length}`)
+          .join(', ')}.`
+      );
+    }
+  }
+
+  const allNumbers = new Set<number>();
+  for (const l of presentLangs) {
+    for (const q of byLang[l] ?? []) {
+      allNumbers.add(q.questionNumber);
+    }
+  }
+
+  const sortedNumbers = Array.from(allNumbers).sort((a, b) => a - b);
+  const merged: MergedQuestionDraft[] = [];
+
+  for (const num of sortedNumbers) {
+    const prompt: LocalizedText = {};
+    const options: LocalizedOptions = {};
+    const explanation: LocalizedText = {};
+    const flags: QuestionFlag[] = [];
+    const answersFound = new Map<LanguageCode, number>();
+
+    let category = 'General';
+    let timeLimitSec = 15;
+    let ocrFlagged = false;
+
+    for (const l of presentLangs) {
+      const q = (byLang[l] ?? []).find((item) => item.questionNumber === num);
+      if (!q) {
+        flags.push({
+          code: 'missing_translation',
+          lang: l,
+          message: `Missing ${l.toUpperCase()} translation for Q${num}.`,
+        });
+        continue;
+      }
+
+      prompt[l] = q.prompt;
+      options[l] = q.options;
+      if (q.explanation) explanation[l] = q.explanation;
+      if (q.category && q.category !== 'General' && category === 'General') category = q.category;
+      if (q.timeLimitSec && timeLimitSec === 15) timeLimitSec = q.timeLimitSec;
+      if (q.ocrFlagged) ocrFlagged = true;
+      flags.push(...q.flags);
+
+      if (q.correctIndex !== null) {
+        answersFound.set(l, q.correctIndex);
+      }
+    }
+
+    const distinctAnswers = new Set(answersFound.values());
+    if (distinctAnswers.size > 1) {
+      const detail = Array.from(answersFound.entries())
+        .map(([l, idx]) => `${l.toUpperCase()}=${['A', 'B', 'C', 'D'][idx]}`)
+        .join(', ');
+      flags.push({
+        code: 'answer_mismatch',
+        message: `Answer key mismatch for Q${num}: ${detail}.`,
+      });
+    }
+
+    const chosenAnswer =
+      answersFound.get('en') ??
+      answersFound.get('ta') ??
+      answersFound.get('hi') ??
+      0;
+
+    merged.push({
+      questionNumber: num,
+      category,
+      timeLimitSec,
+      correctIndex: chosenAnswer,
+      prompt,
+      options,
+      explanation,
+      ocrFlagged,
+      needsReview: flags.length > 0 || ocrFlagged,
+      flags,
+    });
+  }
+
+  const categoryCounts = new Map<string, number>();
+  const timeCounts = new Map<string, number>();
+  for (const q of merged) {
+    categoryCounts.set(q.category, (categoryCounts.get(q.category) ?? 0) + 1);
+    const tKey = `${q.timeLimitSec}s`;
+    timeCounts.set(tKey, (timeCounts.get(tKey) ?? 0) + 1);
+  }
+
+  const labels: Record<LanguageCode, string> = {
+    en: 'English',
+    ta: 'Tamil',
+    hi: 'Hindi',
+  };
+
+  const summary: ImportSummaryStats = {
+    byCategory: Array.from(categoryCounts.entries()).map(([name, count]) => ({ name, count })),
+    byTimeLimit: Array.from(timeCounts.entries()).map(([name, count]) => ({ name, count })),
+    byLanguage: (['en', 'ta', 'hi'] as LanguageCode[]).map((lang) => ({
+      lang,
+      label: labels[lang],
+      count: byLang[lang]?.length ?? 0,
+      ocrUsed: ocrUsedLanguages.includes(lang),
+    })),
+    totalQuestions: merged.length,
+    flaggedCount: merged.filter((q) => q.needsReview).length,
+    ocrUsedLanguages,
+  };
+
+  return { questions: merged, globalWarnings, summary };
+}
