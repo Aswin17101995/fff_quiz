@@ -16,6 +16,7 @@ export interface ParsedSingleQuestion {
 export interface MergedQuestionDraft {
   questionNumber: number;
   category: string;
+  language?: LanguageCode;
   timeLimitSec: number;
   correctIndex: number;
   prompt: LocalizedText;
@@ -322,6 +323,7 @@ export function mergeMultilingualQuestions(
     merged.push({
       questionNumber: num,
       category,
+      language: presentLangs.find((l) => Boolean(prompt[l])) ?? presentLangs[0] ?? 'en',
       timeLimitSec,
       correctIndex: chosenAnswer,
       prompt,

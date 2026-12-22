@@ -3,20 +3,20 @@ import './globals.css';
 import { AppProvider } from '@/components/AppProvider';
 
 export const metadata: Metadata = {
-  title: 'Fastest Finger First',
+  title: 'Enna Speed Da!',
   description:
-    'Multilingual real-time multiplayer quiz game in English, Tamil, and Hindi with Server-Sent Events, PDF question import with OCR fallback, custom avatars, and global ranked leaderboards.',
+    'Enna Speed Da! — Real-time multiplayer quiz game with independent per-question timing, dual Top 10 standings, per-question English/Tamil/Hindi support, PDF import with OCR fallback, custom avatars, and global ranked leaderboards.',
   openGraph: {
-    title: 'Fastest Finger First',
+    title: 'Enna Speed Da!',
     description:
-      'Compete live in English, Tamil, or Hindi on synchronized server timers with up to 100 players per room.',
+      'Compete live on synchronized server timers with up to 100 players per room, dual Top 10 standings, and per-question English, Tamil, or Hindi questions.',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Fastest Finger First',
+    title: 'Enna Speed Da!',
     description:
-      'Compete live in English, Tamil, or Hindi on synchronized server timers with up to 100 players per room.',
+      'Compete live on synchronized server timers with up to 100 players per room, dual Top 10 standings, and per-question English, Tamil, or Hindi questions.',
   },
 };
 

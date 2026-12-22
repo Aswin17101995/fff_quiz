@@ -33,7 +33,7 @@ interface ActiveRoomSummary {
 
 export default function HomePage() {
   const router = useRouter();
-  const { lang, setLang, t, nickname, setNickname, avatar, user } = useApp();
+  const { t, nickname, setNickname, avatar, user } = useApp();
 
   const [roomCode, setRoomCode] = useState('');
   const [joinError, setJoinError] = useState('');
@@ -110,7 +110,7 @@ export default function HomePage() {
         method: 'POST',
         body: JSON.stringify({
           nickname: nickname.trim(),
-          language: lang,
+          language: 'en',
           avatarConfig: avatar,
         }),
       });
@@ -167,7 +167,7 @@ export default function HomePage() {
           <div className="lg:col-span-7 flex flex-col justify-between py-2">
             <div>
               <p className="text-xs font-semibold text-[#2563EB] dark:text-[#60A5FA] mb-3">
-                English · தமிழ் · हिन्दी
+                Enna Speed Da! · Per-Question English, Tamil &amp; Hindi
               </p>
               <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight leading-[1.08] text-slate-900 dark:text-white max-w-2xl">
                 {t.hero.title}
@@ -282,29 +282,8 @@ export default function HomePage() {
                   </div>
                 </div>
 
-                <div>
-                  <span className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                    {t.hero.languageLabel}
-                  </span>
-                  <div className="grid grid-cols-3 gap-2">
-                    {(['en', 'ta', 'hi'] as LanguageCode[]).map((code) => {
-                      const active = lang === code;
-                      return (
-                        <button
-                          key={code}
-                          type="button"
-                          onClick={() => setLang(code)}
-                          className={`h-10 rounded-lg text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
-                            active
-                              ? 'border-[#2563EB] bg-[#2563EB]/10 text-[#1D4ED8] dark:text-[#93C5FD]'
-                              : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-slate-400'
-                          }`}
-                        >
-                          {LANGUAGE_META[code].nativeLabel}
-                        </button>
-                      );
-                    })}
-                  </div>
+                <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 px-3.5 py-2.5 text-xs text-slate-600 dark:text-slate-400">
+                  Each question plays in its own configured language (English, Tamil, or Hindi). App controls stay in English.
                 </div>
 
                 {joinError && (
@@ -341,7 +320,7 @@ export default function HomePage() {
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {activeRooms.map((room) => {
-                const title = pickLocalizedText(room.quizTitle, lang).text;
+                const title = pickLocalizedText(room.quizTitle, 'en').text;
                 return (
                   <div
                     key={room.code}
@@ -406,8 +385,8 @@ export default function HomePage() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {quizzes.map((quiz) => {
-                const titleInfo = pickLocalizedText(quiz.title, lang);
-                const descInfo = pickLocalizedText(quiz.description, lang);
+                const titleInfo = pickLocalizedText(quiz.title, 'en');
+                const descInfo = pickLocalizedText(quiz.description, 'en');
                 return (
                   <article
                     key={quiz.id}

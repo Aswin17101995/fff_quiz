@@ -1,6 +1,6 @@
 {
-  "name": "Fastest Finger First",
-  "description": "Multilingual real-time multiplayer quiz game in English, Tamil, and Hindi with Server-Sent Events, PDF question import with OCR fallback, custom avatars, and global ranked leaderboards.",
+  "name": "Enna Speed Da!",
+  "description": "Enna Speed Da! — Real-time multiplayer quiz game with per-question timing, dual Top 10 standings, and independent per-question English, Tamil, and Hindi support.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

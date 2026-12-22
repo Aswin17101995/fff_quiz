@@ -88,6 +88,7 @@ export const questions = pgTable(
       .notNull(),
     questionNumber: integer('question_number').notNull(),
     category: text('category').notNull().default('General'),
+    language: text('language').$type<LanguageCode>().notNull().default('en'),
     timeLimitSec: integer('time_limit_sec').notNull().default(15),
     correctIndex: integer('correct_index').notNull(), // 0=A, 1=B, 2=C, 3=D
     prompt: jsonb('prompt').$type<LocalizedText>().notNull(),
@@ -145,9 +146,46 @@ export const rankedAttempts = pgTable(
   ]
 );
 
+export const roomResponses = pgTable(
+  'room_responses',
+  {
+    id: serial('id').primaryKey(),
+    roomId: integer('room_id')
+      .references(() => gameRooms.id, { onDelete: 'cascade' })
+      .notNull(),
+    questionId: integer('question_id')
+      .references(() => questions.id, { onDelete: 'cascade' })
+      .notNull(),
+    questionNumber: integer('question_number').notNull(),
+    playerId: text('player_id').notNull(),
+    userId: integer('user_id').references(() => users.id, { onDelete: 'set null' }),
+    playerNickname: text('player_nickname').notNull(),
+    selectedIndex: integer('selected_index'),
+    isCorrect: boolean('is_correct').notNull().default(false),
+    status: text('status').$type<'answered' | 'unanswered'>().notNull().default('answered'),
+    questionStartedAt: timestamp('question_started_at').notNull(),
+    answeredAt: timestamp('answered_at'),
+    responseTimeMs: integer('response_time_ms'),
+    basePoints: integer('base_points').notNull().default(0),
+    speedBonus: integer('speed_bonus').notNull().default(0),
+    points: integer('points').notNull().default(0),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('room_responses_room_q_player_uidx').on(
+      table.roomId,
+      table.questionId,
+      table.playerId
+    ),
+    index('room_responses_room_q_idx').on(table.roomId, table.questionId),
+    index('room_responses_room_idx').on(table.roomId),
+  ]
+);
+
 export const usersRelations = relations(users, ({ many }) => ({
   quizzes: many(quizzes),
   rankedAttempts: many(rankedAttempts),
+  roomResponses: many(roomResponses),
 }));
 
 export const quizzesRelations = relations(quizzes, ({ one, many }) => ({
@@ -160,9 +198,33 @@ export const quizzesRelations = relations(quizzes, ({ one, many }) => ({
   rankedAttempts: many(rankedAttempts),
 }));
 
-export const questionsRelations = relations(questions, ({ one }) => ({
+export const questionsRelations = relations(questions, ({ one, many }) => ({
   quiz: one(quizzes, {
     fields: [questions.quizId],
     references: [quizzes.id],
+  }),
+  responses: many(roomResponses),
+}));
+
+export const gameRoomsRelations = relations(gameRooms, ({ one, many }) => ({
+  quiz: one(quizzes, {
+    fields: [gameRooms.quizId],
+    references: [quizzes.id],
+  }),
+  responses: many(roomResponses),
+}));
+
+export const roomResponsesRelations = relations(roomResponses, ({ one }) => ({
+  room: one(gameRooms, {
+    fields: [roomResponses.roomId],
+    references: [gameRooms.id],
+  }),
+  question: one(questions, {
+    fields: [roomResponses.questionId],
+    references: [questions.id],
+  }),
+  user: one(users, {
+    fields: [roomResponses.userId],
+    references: [users.id],
   }),
 }));

@@ -19,6 +19,7 @@ const OptionsTupleSchema = z.tuple([z.string(), z.string(), z.string(), z.string
 const QuestionSchema = z.object({
   questionNumber: z.number().int().positive(),
   category: z.string().min(1).max(60).default('General'),
+  language: z.enum(['en', 'ta', 'hi']).default('en'),
   timeLimitSec: z.number().int().min(5).max(120).default(15),
   correctIndex: z.number().int().min(0).max(3),
   prompt: LocalizedTextSchema,

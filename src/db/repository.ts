@@ -6,6 +6,7 @@ import {
   questions,
   quizzes,
   rankedAttempts,
+  roomResponses,
   users,
   type AvatarConfig,
   type LanguageCode,
@@ -30,7 +31,21 @@ export async function ensureSeedQuizzes(): Promise<void> {
             .where(eq(quizzes.slug, seed.slug))
             .limit(1);
 
-          if (existing.length > 0) continue;
+          if (existing.length > 0) {
+            // Backfill question-level language for existing seeded quizzes without overwriting user edits
+            for (const q of seed.questions) {
+              await db
+                .update(questions)
+                .set({ language: q.language })
+                .where(
+                  and(
+                    eq(questions.quizId, existing[0]!.id),
+                    eq(questions.questionNumber, q.questionNumber)
+                  )
+                );
+            }
+            continue;
+          }
 
           const [created] = await db
             .insert(quizzes)
@@ -53,6 +68,7 @@ export async function ensureSeedQuizzes(): Promise<void> {
               quizId: created.id,
               questionNumber: q.questionNumber,
               category: q.category,
+              language: q.language,
               timeLimitSec: q.timeLimitSec,
               correctIndex: q.correctIndex,
               prompt: q.prompt,
@@ -309,6 +325,7 @@ export interface CreateQuizInput {
   questions: Array<{
     questionNumber: number;
     category: string;
+    language?: LanguageCode;
     timeLimitSec: number;
     correctIndex: number;
     prompt: LocalizedText;
@@ -347,6 +364,7 @@ export async function createQuizWithQuestions(input: CreateQuizInput) {
           quizId: created.id,
           questionNumber: q.questionNumber,
           category: q.category,
+          language: q.language ?? input.sourceLanguages[0] ?? 'en',
           timeLimitSec: q.timeLimitSec,
           correctIndex: q.correctIndex,
           prompt: q.prompt,
@@ -371,9 +389,9 @@ export async function recordGameRoom(params: {
   quizId: number;
   hostUserId: number | null;
   isRanked: boolean;
-}) {
+}): Promise<number | null> {
   try {
-    await db
+    const [inserted] = await db
       .insert(gameRooms)
       .values({
         code: params.code,
@@ -382,9 +400,119 @@ export async function recordGameRoom(params: {
         isRanked: params.isRanked,
         status: 'lobby',
       })
-      .onConflictDoNothing();
+      .onConflictDoNothing()
+      .returning({ id: gameRooms.id });
+
+    if (inserted) return inserted.id;
+
+    const [existing] = await db
+      .select({ id: gameRooms.id })
+      .from(gameRooms)
+      .where(eq(gameRooms.code, params.code))
+      .limit(1);
+    return existing?.id ?? null;
   } catch (error) {
     console.error('Failed to record game room:', error);
+    return null;
+  }
+}
+
+export async function recordRoomResponse(params: {
+  roomId: number;
+  questionId: number;
+  questionNumber: number;
+  playerId: string;
+  userId: number | null;
+  playerNickname: string;
+  selectedIndex: number | null;
+  isCorrect: boolean;
+  status: 'answered' | 'unanswered';
+  questionStartedAt: Date;
+  answeredAt: Date | null;
+  responseTimeMs: number | null;
+  basePoints: number;
+  speedBonus: number;
+  points: number;
+}): Promise<boolean> {
+  try {
+    const inserted = await db
+      .insert(roomResponses)
+      .values(params)
+      .onConflictDoNothing({
+        target: [roomResponses.roomId, roomResponses.questionId, roomResponses.playerId],
+      })
+      .returning({ id: roomResponses.id });
+    return inserted.length > 0;
+  } catch (error) {
+    console.error('Failed to record room response:', error);
+    return false;
+  }
+}
+
+export async function recordUnansweredResponses(
+  rows: Array<{
+    roomId: number;
+    questionId: number;
+    questionNumber: number;
+    playerId: string;
+    userId: number | null;
+    playerNickname: string;
+    questionStartedAt: Date;
+  }>
+): Promise<void> {
+  if (rows.length === 0) return;
+  try {
+    await db
+      .insert(roomResponses)
+      .values(
+        rows.map((r) => ({
+          ...r,
+          selectedIndex: null,
+          isCorrect: false,
+          status: 'unanswered' as const,
+          answeredAt: null,
+          responseTimeMs: null,
+          basePoints: 0,
+          speedBonus: 0,
+          points: 0,
+        }))
+      )
+      .onConflictDoNothing({
+        target: [roomResponses.roomId, roomResponses.questionId, roomResponses.playerId],
+      });
+  } catch (error) {
+    console.error('Failed to record unanswered responses:', error);
+  }
+}
+
+export async function getRoomResponsesForStandings(roomId: number, upToQuestionNumber: number) {
+  try {
+    return await db
+      .select()
+      .from(roomResponses)
+      .where(
+        and(
+          eq(roomResponses.roomId, roomId),
+          sql`${roomResponses.questionNumber} <= ${upToQuestionNumber}`
+        )
+      );
+  } catch (error) {
+    console.error('Failed to load room responses for standings:', error);
+    return [];
+  }
+}
+
+export async function getRoomIdByCode(code: string): Promise<number | null> {
+  try {
+    const [row] = await db
+      .select({ id: gameRooms.id })
+      .from(gameRooms)
+      .where(eq(gameRooms.code, code.toUpperCase()))
+      .limit(1);
+    return row?.id ?? null;
+  } catch (error) {
+    console.error('Failed to fetch room id by code:', error);
+    return null;
   }
 }
 

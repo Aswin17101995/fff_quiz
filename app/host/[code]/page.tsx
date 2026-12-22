@@ -26,7 +26,7 @@ import { useApp } from '@/components/AppProvider';
 import { useRoomStream } from '@/hooks/useRoomStream';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { TimerRing } from '@/components/TimerRing';
-import { PodiumDisplay, StandingsList } from '@/components/PodiumAndStandings';
+import { DualStandingsView, PodiumDisplay, StandingsList } from '@/components/PodiumAndStandings';
 import { apiFetch } from '@/src/lib/api-client';
 import { LANGUAGE_META, pickLocalizedOptions, pickLocalizedText } from '@/src/lib/i18n';
 import { playSound } from '@/src/lib/sound';
@@ -74,7 +74,7 @@ function normalizeCustomOrigin(input: string): string | null {
 export default function BigScreenHostPage() {
   const params = useParams<{ code: string }>();
   const code = (params?.code ?? '').toUpperCase();
-  const { lang, setLang, t, theme, toggleTheme, muted, toggleMute } = useApp();
+  const { t, theme, toggleTheme, muted, toggleMute } = useApp();
 
   const { snapshot, notFound, serverOffsetMs, answeredCount } = useRoomStream(code, 'host');
   const [copied, setCopied] = useState(false);
@@ -188,8 +188,9 @@ export default function BigScreenHostPage() {
   }
 
   const q = snapshot?.currentQuestion ?? null;
-  const localizedPrompt = q ? pickLocalizedText(q.prompt, lang) : null;
-  const localizedOptions = q ? pickLocalizedOptions(q.options, lang) : null;
+  const questionLang: LanguageCode = q?.language ?? 'en';
+  const localizedPrompt = q ? pickLocalizedText(q.prompt, questionLang) : null;
+  const localizedOptions = q ? pickLocalizedOptions(q.options, questionLang) : null;
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F7F8FA] dark:bg-[#0D1117]">
@@ -204,23 +205,6 @@ export default function BigScreenHostPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="hidden sm:inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800">
-            {(['en', 'ta', 'hi'] as LanguageCode[]).map((l) => (
-              <button
-                key={l}
-                type="button"
-                onClick={() => setLang(l)}
-                className={`px-2.5 py-1 text-xs font-semibold rounded-md cursor-pointer ${
-                  lang === l
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                    : 'text-slate-600 dark:text-slate-300'
-                }`}
-              >
-                {LANGUAGE_META[l].short}
-              </button>
-            ))}
-          </div>
-
           <button
             type="button"
             onClick={() => setShowLatencyInfo((v) => !v)}
@@ -413,7 +397,7 @@ export default function BigScreenHostPage() {
             <div className="lg:col-span-7 space-y-5">
               <div>
                 <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
-                  {pickLocalizedText(snapshot.quizTitle, lang).text}
+                  {pickLocalizedText(snapshot.quizTitle, 'en').text}
                 </h1>
                 <p className="mt-1 text-sm text-slate-600 dark:text-slate-400 tabular-nums">
                   {snapshot.totalQuestions} {t.hero.questionsCount} ·{' '}
@@ -471,7 +455,7 @@ export default function BigScreenHostPage() {
                               {p.nickname}
                             </p>
                             <p className="text-[11px] text-slate-500">
-                              {LANGUAGE_META[p.language].short}
+                              {p.connected ? 'Live' : 'Offline'}
                             </p>
                           </div>
                         </div>
@@ -512,10 +496,15 @@ export default function BigScreenHostPage() {
           <div className="space-y-6">
             <div className="flex items-center justify-between gap-6">
               <div>
-                <p className="text-sm font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
-                  {t.room.questionOf} {snapshot.currentQuestionIndex + 1} / {snapshot.totalQuestions} ·{' '}
-                  {q.category}
-                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-sm font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
+                    {t.room.questionOf} {snapshot.currentQuestionIndex + 1} / {snapshot.totalQuestions} ·{' '}
+                    {q.category}
+                  </p>
+                  <span className="px-2.5 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    {LANGUAGE_META[questionLang].nativeLabel}
+                  </span>
+                </div>
                 <p className="mt-1 font-mono text-sm font-bold tabular-nums text-[#2563EB]">
                   {answeredCount} / {snapshot.playerCount} {t.room.answersIn}
                 </p>
@@ -602,20 +591,10 @@ export default function BigScreenHostPage() {
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() =>
-                    void sendControl(
-                      snapshot.currentQuestionIndex + 1 < snapshot.totalQuestions
-                        ? 'standings'
-                        : 'podium'
-                    )
-                  }
+                  onClick={() => void sendControl('standings')}
                   className="px-6 py-3 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-bold inline-flex items-center gap-2 cursor-pointer"
                 >
-                  <span>
-                    {snapshot.currentQuestionIndex + 1 < snapshot.totalQuestions
-                      ? t.room.showStandings
-                      : t.room.showPodium}
-                  </span>
+                  <span>{t.room.showStandings}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               )}
@@ -623,26 +602,43 @@ export default function BigScreenHostPage() {
           </div>
         ) : snapshot.phase === 'standings' ? (
           <div className="space-y-6">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-4">
               <h1 className="text-3xl font-extrabold text-slate-900 dark:text-white">
                 {t.room.standings}
               </h1>
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => void sendControl('next')}
+                onClick={() =>
+                  void sendControl(
+                    snapshot.currentQuestionIndex + 1 < snapshot.totalQuestions
+                      ? 'next'
+                      : 'podium'
+                  )
+                }
                 className="px-6 py-3 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-bold inline-flex items-center gap-2 cursor-pointer"
               >
-                <span>{t.room.nextQuestion}</span>
+                <span>
+                  {snapshot.currentQuestionIndex + 1 < snapshot.totalQuestions
+                    ? t.room.nextQuestion
+                    : t.room.showPodium}
+                </span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
-            <StandingsList
-              players={snapshot.players}
-              pointsLabel={t.room.points}
-              youLabel={t.room.you}
-              maxRows={20}
-            />
+            {snapshot.standings ? (
+              <DualStandingsView
+                standings={snapshot.standings}
+                youLabel={t.room.you}
+              />
+            ) : (
+              <StandingsList
+                players={snapshot.players}
+                pointsLabel={t.room.points}
+                youLabel={t.room.you}
+                maxRows={10}
+              />
+            )}
           </div>
         ) : (
           <div className="space-y-8">

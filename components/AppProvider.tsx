@@ -64,11 +64,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     queueMicrotask(() => {
       try {
-        const savedLang = window.localStorage.getItem('fff_lang') as LanguageCode | null;
-        if (savedLang === 'en' || savedLang === 'ta' || savedLang === 'hi') {
-          setLangState(savedLang);
-          document.documentElement.lang = savedLang;
-        }
+        document.documentElement.lang = 'en';
 
         const savedTheme = window.localStorage.getItem('fff_theme');
         const prefersDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches;
@@ -162,14 +158,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const setLang = useCallback((nextLang: LanguageCode) => {
-    setLangState(nextLang);
-    if (typeof document !== 'undefined') document.documentElement.lang = nextLang;
-    try {
-      window.localStorage.setItem('fff_lang', nextLang);
-    } catch {
-      // ignore
-    }
+  // Application chrome stays in English; language is configured per question only.
+  const setLang = useCallback((_nextLang: LanguageCode) => {
+    setLangState('en');
+    if (typeof document !== 'undefined') document.documentElement.lang = 'en';
   }, []);
 
   const toggleTheme = useCallback(() => {
@@ -310,7 +302,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     () => ({
       lang,
       setLang,
-      t: getDictionary(lang),
+      t: getDictionary('en'),
       theme,
       toggleTheme,
       muted,

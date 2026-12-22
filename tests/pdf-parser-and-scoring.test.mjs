@@ -4,7 +4,12 @@ import {
   mergeMultilingualQuestions,
   parseQuestionText,
 } from '../src/lib/pdf-parser.ts';
-import { calculateScore, sortStandings } from '../src/lib/scoring.ts';
+import {
+  calculateScore,
+  formatResponseTime,
+  sortQuestionStandings,
+  sortStandings,
+} from '../src/lib/scoring.ts';
 import { checkNickname } from '../src/lib/profanity.ts';
 
 // 1. Scoring formula tests
@@ -22,14 +27,44 @@ import { checkNickname } from '../src/lib/profanity.ts';
   assert.equal(wrong.points, 0, 'Wrong answer must score 0');
 
   const sorted = sortStandings([
-    { score: 1500, totalResponseMs: 6000, correctCount: 2, nickname: 'Slow' },
-    { score: 1500, totalResponseMs: 3200, correctCount: 2, nickname: 'Fast' },
-    { score: 1800, totalResponseMs: 8000, correctCount: 2, nickname: 'Top' },
+    { score: 1500, totalResponseMs: 6000, correctCount: 2, answeredCount: 2, nickname: 'Slow' },
+    { score: 1500, totalResponseMs: 3200, correctCount: 2, answeredCount: 2, nickname: 'Fast' },
+    { score: 1800, totalResponseMs: 8000, correctCount: 2, answeredCount: 2, nickname: 'Top' },
+    { score: 1500, totalResponseMs: 1000, correctCount: 3, answeredCount: 3, nickname: 'MoreCorrect' },
   ]);
   assert.deepEqual(
     sorted.map((s) => s.nickname),
-    ['Top', 'Fast', 'Slow']
+    ['Top', 'MoreCorrect', 'Fast', 'Slow'],
+    'Overall tie-breaker must be score DESC, correctCount DESC, cumulative responseTime ASC'
   );
+
+  // Equal 0 score: player who answered must rank ahead of 0-answer player
+  const zeroSorted = sortStandings([
+    { score: 0, totalResponseMs: 0, correctCount: 0, answeredCount: 0, nickname: 'Unanswered' },
+    { score: 0, totalResponseMs: 2200, correctCount: 0, answeredCount: 1, nickname: 'Tried' },
+  ]);
+  assert.deepEqual(
+    zeroSorted.map((s) => s.nickname),
+    ['Tried', 'Unanswered']
+  );
+
+  // Current-question standings: correct fastest -> correct slower -> incorrect fastest -> incorrect slower -> unanswered
+  const qSorted = sortQuestionStandings([
+    { playerId: 'p5', nickname: 'NoAns', status: 'unanswered', isCorrect: false, responseTimeMs: null },
+    { playerId: 'p4', nickname: 'WrongSlow', status: 'answered', isCorrect: false, responseTimeMs: 4200 },
+    { playerId: 'p3', nickname: 'WrongFast', status: 'answered', isCorrect: false, responseTimeMs: 1100 },
+    { playerId: 'p2', nickname: 'RightSlow', status: 'answered', isCorrect: true, responseTimeMs: 3100 },
+    { playerId: 'p1', nickname: 'RightFast', status: 'answered', isCorrect: true, responseTimeMs: 1900 },
+    { playerId: 'p6', nickname: 'RightTieA', status: 'answered', isCorrect: true, responseTimeMs: 1900 },
+  ]);
+  assert.deepEqual(
+    qSorted.map((s) => s.nickname),
+    ['RightFast', 'RightTieA', 'RightSlow', 'WrongFast', 'WrongSlow', 'NoAns'],
+    'Question standings must rank correct above incorrect above unanswered, fastest first within each group'
+  );
+
+  assert.equal(formatResponseTime(1900), '1.90 sec');
+  assert.equal(formatResponseTime(null), '—');
 }
 
 // 2. Multilingual PDF text parser tests (English, Tamil, Hindi)

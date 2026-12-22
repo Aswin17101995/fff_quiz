@@ -9,9 +9,12 @@ import {
   getQuizWithQuestions,
   recordGameRoom,
   recordRankedAttempt,
+  recordRoomResponse,
+  recordUnansweredResponses,
   updateGameRoomStatus,
 } from '@/src/db/repository.ts';
-import { calculateScore, sortStandings } from '@/src/lib/scoring.ts';
+import { calculateScore, sortQuestionStandings, sortStandings } from '@/src/lib/scoring.ts';
+import { pickLocalizedText } from '@/src/lib/i18n.ts';
 
 export const MAX_PLAYERS_PER_ROOM = 100;
 const COUNTDOWN_MS = 3000;
@@ -32,6 +35,7 @@ export interface RoomQuestion {
   id: number;
   questionNumber: number;
   category: string;
+  language: LanguageCode;
   timeLimitSec: number;
   correctIndex: number;
   prompt: LocalizedText;
@@ -40,6 +44,9 @@ export interface RoomQuestion {
 }
 
 export interface RoomAnswerRecord {
+  questionId?: number;
+  questionNumber?: number;
+  questionStartedAtMs?: number;
   optionIndex: number;
   receivedAtMs: number;
   elapsedMs: number;
@@ -47,6 +54,44 @@ export interface RoomAnswerRecord {
   basePoints: number;
   speedBonus: number;
   points: number;
+}
+
+export interface QuestionStandingRow {
+  rank: number;
+  playerId: string;
+  nickname: string;
+  avatarConfig: AvatarConfig;
+  status: 'answered' | 'unanswered';
+  isCorrect: boolean;
+  responseTimeMs: number | null;
+  points: number;
+}
+
+export interface OverallStandingRow {
+  rank: number;
+  previousRank: number;
+  playerId: string;
+  nickname: string;
+  avatarConfig: AvatarConfig;
+  correctCount: number;
+  incorrectCount: number;
+  unansweredCount: number;
+  answeredCount: number;
+  score: number;
+  cumulativeResponseMs: number;
+  avgResponseMs: number | null;
+}
+
+export interface RoomStandingsPayload {
+  questionNumber: number;
+  questionId: number;
+  questionTitle: string;
+  questionLanguage: LanguageCode;
+  submittedCount: number;
+  unansweredCount: number;
+  totalPlayers: number;
+  currentQuestionTop10: QuestionStandingRow[];
+  overallTop10: OverallStandingRow[];
 }
 
 export interface RoomPlayer {
@@ -58,6 +103,9 @@ export interface RoomPlayer {
   score: number;
   previousRank: number;
   correctCount: number;
+  incorrectCount: number;
+  unansweredCount: number;
+  answeredCount: number;
   totalResponseMs: number;
   streak: number;
   connected: boolean;
@@ -75,7 +123,11 @@ export interface PublicPlayerSnapshot {
   rank: number;
   previousRank: number;
   correctCount: number;
+  incorrectCount: number;
+  unansweredCount: number;
+  answeredCount: number;
   totalResponseMs: number;
+  avgResponseMs: number | null;
   streak: number;
   connected: boolean;
   answeredCurrent: boolean;
@@ -103,8 +155,10 @@ export interface RoomSnapshot {
   answeredCount: number;
   missingTranslations: MissingTranslationWarning[];
   currentQuestion: {
+    id: number;
     questionNumber: number;
     category: string;
+    language: LanguageCode;
     timeLimitSec: number;
     prompt: LocalizedText;
     options: LocalizedOptions;
@@ -113,6 +167,7 @@ export interface RoomSnapshot {
     explanation?: LocalizedText;
     optionCounts?: [number, number, number, number];
   } | null;
+  standings: RoomStandingsPayload | null;
   players: PublicPlayerSnapshot[];
   me: {
     playerId: string;
@@ -130,6 +185,7 @@ export interface RoomSnapshot {
 }
 
 export interface LiveRoom {
+  roomId: number | null;
   code: string;
   quizId: number;
   quizTitle: LocalizedText;
@@ -145,6 +201,7 @@ export interface LiveRoom {
   currentQuestionIndex: number;
   questions: RoomQuestion[];
   players: Map<string, RoomPlayer>;
+  finalizedQuestions: Set<number>;
   missingTranslations: MissingTranslationWarning[];
   createdAtMs: number;
   updatedAtMs: number;
@@ -192,19 +249,15 @@ function cleanupExpiredRooms(): void {
 
 function computeMissingTranslations(
   quizQuestions: RoomQuestion[],
-  sourceLanguages: LanguageCode[]
+  _sourceLanguages: LanguageCode[]
 ): MissingTranslationWarning[] {
-  const expected: LanguageCode[] = sourceLanguages.length > 0 ? sourceLanguages : ['en'];
   const warnings: MissingTranslationWarning[] = [];
   for (const q of quizQuestions) {
-    const missing: LanguageCode[] = [];
-    for (const lang of expected) {
-      const hasPrompt = Boolean(q.prompt[lang]?.trim());
-      const hasOpts = Boolean(q.options[lang]?.every((o) => o && o.trim().length > 0));
-      if (!hasPrompt || !hasOpts) missing.push(lang);
-    }
-    if (missing.length > 0) {
-      warnings.push({ questionNumber: q.questionNumber, missingLanguages: missing });
+    const targetLang: LanguageCode = q.language || 'en';
+    const hasPrompt = Boolean(q.prompt[targetLang]?.trim());
+    const hasOpts = Boolean(q.options[targetLang]?.every((o) => o && o.trim().length > 0));
+    if (!hasPrompt || !hasOpts) {
+      warnings.push({ questionNumber: q.questionNumber, missingLanguages: [targetLang] });
     }
   }
   return warnings;
@@ -230,11 +283,137 @@ function buildSortedPublicPlayers(room: LiveRoom): PublicPlayerSnapshot[] {
     rank: idx + 1,
     previousRank: p.previousRank || idx + 1,
     correctCount: p.correctCount,
+    incorrectCount: p.incorrectCount,
+    unansweredCount: p.unansweredCount,
+    answeredCount: p.answeredCount,
     totalResponseMs: p.totalResponseMs,
+    avgResponseMs: p.answeredCount > 0 ? Math.round(p.totalResponseMs / p.answeredCount) : null,
     streak: p.streak,
     connected: p.connected,
     answeredCurrent: qIdx >= 0 ? Boolean(p.answers[qIdx]) : false,
   }));
+}
+
+export function computeRoomStandings(
+  room: LiveRoom,
+  targetQuestionIndex?: number
+): RoomStandingsPayload | null {
+  const qIdx = targetQuestionIndex ?? room.currentQuestionIndex;
+  if (qIdx < 0 || qIdx >= room.questions.length) return null;
+
+  const q = room.questions[qIdx]!;
+  const playersArr = Array.from(room.players.values());
+
+  // 1. Current question standings (uses ONLY the target question's individual response records)
+  const rawQuestionRows = playersArr.map((p) => {
+    const rec = p.answers[qIdx];
+    if (rec) {
+      return {
+        playerId: p.playerId,
+        nickname: p.nickname,
+        avatarConfig: p.avatarConfig,
+        status: 'answered' as const,
+        isCorrect: rec.isCorrect,
+        responseTimeMs: rec.elapsedMs,
+        points: rec.points,
+      };
+    }
+    return {
+      playerId: p.playerId,
+      nickname: p.nickname,
+      avatarConfig: p.avatarConfig,
+      status: 'unanswered' as const,
+      isCorrect: false,
+      responseTimeMs: null,
+      points: 0,
+    };
+  });
+
+  const sortedQuestion = sortQuestionStandings(rawQuestionRows);
+  const submittedCount = rawQuestionRows.filter((r) => r.status === 'answered').length;
+  const unansweredCount = rawQuestionRows.length - submittedCount;
+
+  const currentQuestionTop10: QuestionStandingRow[] = sortedQuestion.slice(0, 10).map((row, idx) => ({
+    rank: idx + 1,
+    playerId: row.playerId,
+    nickname: row.nickname,
+    avatarConfig: row.avatarConfig,
+    status: row.status,
+    isCorrect: row.isCorrect,
+    responseTimeMs: row.responseTimeMs,
+    points: row.points,
+  }));
+
+  // 2. Overall game standings (aggregates strictly questions 0..qIdx — never future questions)
+  const overallRaw = playersArr.map((p) => {
+    let score = 0;
+    let correctCount = 0;
+    let incorrectCount = 0;
+    let unansweredOverall = 0;
+    let answeredCount = 0;
+    let cumulativeResponseMs = 0;
+
+    for (let i = 0; i <= qIdx; i++) {
+      const rec = p.answers[i];
+      if (!rec) {
+        unansweredOverall++;
+        continue;
+      }
+      answeredCount++;
+      cumulativeResponseMs += rec.elapsedMs;
+      if (rec.isCorrect) {
+        correctCount++;
+        score += rec.points;
+      } else {
+        incorrectCount++;
+      }
+    }
+
+    return {
+      playerId: p.playerId,
+      nickname: p.nickname,
+      avatarConfig: p.avatarConfig,
+      previousRank: p.previousRank,
+      correctCount,
+      incorrectCount,
+      unansweredCount: unansweredOverall,
+      answeredCount,
+      score,
+      totalResponseMs: cumulativeResponseMs,
+      cumulativeResponseMs,
+      avgResponseMs: answeredCount > 0 ? Math.round(cumulativeResponseMs / answeredCount) : null,
+    };
+  });
+
+  const sortedOverall = sortStandings(overallRaw);
+  const overallTop10: OverallStandingRow[] = sortedOverall.slice(0, 10).map((row, idx) => ({
+    rank: idx + 1,
+    previousRank: row.previousRank || idx + 1,
+    playerId: row.playerId,
+    nickname: row.nickname,
+    avatarConfig: row.avatarConfig,
+    correctCount: row.correctCount,
+    incorrectCount: row.incorrectCount,
+    unansweredCount: row.unansweredCount,
+    answeredCount: row.answeredCount,
+    score: row.score,
+    cumulativeResponseMs: row.cumulativeResponseMs,
+    avgResponseMs: row.avgResponseMs,
+  }));
+
+  const questionTitle = pickLocalizedText(q.prompt, q.language).text || `Question ${q.questionNumber}`;
+
+  return {
+    questionNumber: q.questionNumber,
+    questionId: q.id,
+    questionTitle,
+    questionLanguage: q.language,
+    submittedCount,
+    unansweredCount,
+    totalPlayers: playersArr.length,
+    currentQuestionTop10,
+    overallTop10,
+  };
 }
 
 export function buildRoomSnapshot(
@@ -290,8 +469,10 @@ export function buildRoomSnapshot(
 
   const currentQuestion: RoomSnapshot['currentQuestion'] = q
     ? {
+        id: q.id,
         questionNumber: q.questionNumber,
         category: q.category,
+        language: q.language,
         timeLimitSec: q.timeLimitSec,
         prompt: q.prompt,
         options: q.options,
@@ -304,6 +485,11 @@ export function buildRoomSnapshot(
           : {}),
       }
     : null;
+
+  const standings =
+    room.phase === 'standings' || room.phase === 'reveal' || room.phase === 'podium' || room.phase === 'ended'
+      ? computeRoomStandings(room)
+      : null;
 
   return {
     code: room.code,
@@ -322,6 +508,7 @@ export function buildRoomSnapshot(
     answeredCount,
     missingTranslations: room.missingTranslations,
     currentQuestion,
+    standings,
     players: publicPlayers,
     me: meRaw
       ? {
@@ -394,6 +581,7 @@ export async function createLiveRoom(params: {
     id: q.id,
     questionNumber: q.questionNumber,
     category: q.category,
+    language: (q.language === 'ta' || q.language === 'hi' ? q.language : 'en') as LanguageCode,
     timeLimitSec: q.timeLimitSec,
     correctIndex: q.correctIndex,
     prompt: q.prompt,
@@ -402,7 +590,15 @@ export async function createLiveRoom(params: {
   }));
 
   const isRanked = params.isRanked && data.quiz.isRanked && data.quiz.isApproved;
+  const dbRoomId = await recordGameRoom({
+    code,
+    quizId: data.quiz.id,
+    hostUserId: params.hostUserId,
+    isRanked,
+  });
+
   const room: LiveRoom = {
+    roomId: dbRoomId,
     code,
     quizId: data.quiz.id,
     quizTitle: data.quiz.title,
@@ -418,6 +614,7 @@ export async function createLiveRoom(params: {
     currentQuestionIndex: -1,
     questions: mappedQuestions,
     players: new Map(),
+    finalizedQuestions: new Set(),
     missingTranslations: computeMissingTranslations(mappedQuestions, data.quiz.sourceLanguages),
     createdAtMs: now,
     updatedAtMs: now,
@@ -427,12 +624,6 @@ export async function createLiveRoom(params: {
   };
 
   getRoomsMap().set(code, room);
-  await recordGameRoom({
-    code,
-    quizId: data.quiz.id,
-    hostUserId: params.hostUserId,
-    isRanked,
-  });
 
   return room;
 }
@@ -473,6 +664,9 @@ export function joinOrRejoinRoom(params: {
     score: 0,
     previousRank: room.players.size + 1,
     correctCount: 0,
+    incorrectCount: 0,
+    unansweredCount: 0,
+    answeredCount: 0,
     totalResponseMs: 0,
     streak: 0,
     connected: true,
@@ -527,11 +721,15 @@ export function submitAnswer(params: {
   }
 
   const q = room.questions[qIdx]!;
-  const elapsedMs = Math.max(0, receivedAtMs - room.phaseStartedAtMs);
+  const questionStartedAtMs = room.phaseStartedAtMs;
+  const elapsedMs = Math.max(0, receivedAtMs - questionStartedAtMs);
   const isCorrect = optionIndex === q.correctIndex;
   const scored = calculateScore(isCorrect, elapsedMs, q.timeLimitSec);
 
   player.answers[qIdx] = {
+    questionId: q.id,
+    questionNumber: q.questionNumber,
+    questionStartedAtMs,
     optionIndex,
     receivedAtMs,
     elapsedMs: scored.elapsedMs,
@@ -541,6 +739,26 @@ export function submitAnswer(params: {
     points: scored.points,
   };
   player.lastSeenMs = receivedAtMs;
+
+  if (room.roomId !== null) {
+    void recordRoomResponse({
+      roomId: room.roomId,
+      questionId: q.id,
+      questionNumber: q.questionNumber,
+      playerId: player.playerId,
+      userId: player.userId,
+      playerNickname: player.nickname,
+      selectedIndex: optionIndex,
+      isCorrect: scored.isCorrect,
+      status: 'answered',
+      questionStartedAt: new Date(questionStartedAtMs),
+      answeredAt: new Date(receivedAtMs),
+      responseTimeMs: scored.elapsedMs,
+      basePoints: scored.basePoints,
+      speedBonus: scored.speedBonus,
+      points: scored.points,
+    });
+  }
 
   // Broadcast live answer count without leaking correct answer
   let answeredCount = 0;
@@ -560,7 +778,8 @@ export function submitAnswer(params: {
 
 function finalizeCurrentQuestionScores(room: LiveRoom): void {
   const qIdx = room.currentQuestionIndex;
-  if (qIdx < 0) return;
+  if (qIdx < 0 || room.finalizedQuestions.has(qIdx)) return;
+  room.finalizedQuestions.add(qIdx);
 
   // Snapshot previous ranks before applying scores for smooth rank-change animations
   const before = sortStandings(Array.from(room.players.values()));
@@ -571,21 +790,49 @@ function finalizeCurrentQuestionScores(room: LiveRoom): void {
   const q = room.questions[qIdx];
   if (!q) return;
 
+  const unansweredToPersist: Array<{
+    roomId: number;
+    questionId: number;
+    questionNumber: number;
+    playerId: string;
+    userId: number | null;
+    playerNickname: string;
+    questionStartedAt: Date;
+  }> = [];
+
   for (const player of room.players.values()) {
     const rec = player.answers[qIdx];
-    if (rec && rec.isCorrect) {
-      player.score += rec.points;
-      player.correctCount += 1;
+    if (rec) {
+      player.answeredCount += 1;
       player.totalResponseMs += rec.elapsedMs;
-      player.streak += 1;
-    } else {
-      player.streak = 0;
-      if (rec) {
-        player.totalResponseMs += rec.elapsedMs;
+      if (rec.isCorrect) {
+        player.score += rec.points;
+        player.correctCount += 1;
+        player.streak += 1;
       } else {
-        player.totalResponseMs += q.timeLimitSec * 1000;
+        player.incorrectCount += 1;
+        player.streak = 0;
+      }
+    } else {
+      // Unanswered: never count as incorrect and never invent a response time
+      player.unansweredCount += 1;
+      player.streak = 0;
+      if (room.roomId !== null) {
+        unansweredToPersist.push({
+          roomId: room.roomId,
+          questionId: q.id,
+          questionNumber: q.questionNumber,
+          playerId: player.playerId,
+          userId: player.userId,
+          playerNickname: player.nickname,
+          questionStartedAt: new Date(room.phaseStartedAtMs),
+        });
       }
     }
+  }
+
+  if (unansweredToPersist.length > 0) {
+    void recordUnansweredResponses(unansweredToPersist);
   }
 }
 
@@ -673,9 +920,8 @@ export async function moveToPodium(room: LiveRoom): Promise<void> {
     for (const player of room.players.values()) {
       if (player.userId === null) continue;
       if (room.hostUserId !== null && player.userId === room.hostUserId) continue;
-      const answeredCount = Object.keys(player.answers).length;
       const avgResponseMs =
-        answeredCount > 0 ? Math.round(player.totalResponseMs / Math.max(1, totalQuestions)) : 0;
+        player.answeredCount > 0 ? Math.round(player.totalResponseMs / player.answeredCount) : 0;
       await recordRankedAttempt({
         quizId: room.quizId,
         userId: player.userId,

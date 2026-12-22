@@ -3,6 +3,7 @@ import type { LanguageCode, LocalizedOptions, LocalizedText } from '@/src/db/sch
 export interface SeedQuestion {
   questionNumber: number;
   category: string;
+  language: LanguageCode;
   timeLimitSec: number;
   correctIndex: number;
   prompt: LocalizedText;
@@ -38,6 +39,7 @@ export const SEED_QUIZZES: SeedQuiz[] = [
       {
         questionNumber: 1,
         category: 'Geography',
+        language: 'ta',
         timeLimitSec: 15,
         correctIndex: 1,
         prompt: {
@@ -59,6 +61,7 @@ export const SEED_QUIZZES: SeedQuiz[] = [
       {
         questionNumber: 2,
         category: 'Space',
+        language: 'en',
         timeLimitSec: 15,
         correctIndex: 2,
         prompt: {
@@ -80,6 +83,7 @@ export const SEED_QUIZZES: SeedQuiz[] = [
       {
         questionNumber: 3,
         category: 'Science',
+        language: 'hi',
         timeLimitSec: 15,
         correctIndex: 0,
         prompt: {
@@ -101,6 +105,7 @@ export const SEED_QUIZZES: SeedQuiz[] = [
       {
         questionNumber: 4,
         category: 'Heritage',
+        language: 'ta',
         timeLimitSec: 15,
         correctIndex: 3,
         prompt: {
@@ -122,6 +127,7 @@ export const SEED_QUIZZES: SeedQuiz[] = [
       {
         questionNumber: 5,
         category: 'Technology',
+        language: 'en',
         timeLimitSec: 12,
         correctIndex: 1,
         prompt: {
@@ -143,6 +149,7 @@ export const SEED_QUIZZES: SeedQuiz[] = [
       {
         questionNumber: 6,
         category: 'Geography',
+        language: 'hi',
         timeLimitSec: 15,
         correctIndex: 2,
         prompt: {
@@ -181,6 +188,7 @@ export const SEED_QUIZZES: SeedQuiz[] = [
       {
         questionNumber: 1,
         category: 'Physics',
+        language: 'en',
         timeLimitSec: 12,
         correctIndex: 0,
         prompt: {
@@ -202,6 +210,7 @@ export const SEED_QUIZZES: SeedQuiz[] = [
       {
         questionNumber: 2,
         category: 'Biology',
+        language: 'ta',
         timeLimitSec: 12,
         correctIndex: 3,
         prompt: {
@@ -223,6 +232,7 @@ export const SEED_QUIZZES: SeedQuiz[] = [
       {
         questionNumber: 3,
         category: 'Space',
+        language: 'hi',
         timeLimitSec: 12,
         correctIndex: 1,
         prompt: {
@@ -244,6 +254,7 @@ export const SEED_QUIZZES: SeedQuiz[] = [
       {
         questionNumber: 4,
         category: 'Computing',
+        language: 'en',
         timeLimitSec: 12,
         correctIndex: 2,
         prompt: {
@@ -265,6 +276,7 @@ export const SEED_QUIZZES: SeedQuiz[] = [
       {
         questionNumber: 5,
         category: 'Chemistry',
+        language: 'ta',
         timeLimitSec: 15,
         correctIndex: 1,
         prompt: {

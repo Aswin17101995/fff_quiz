@@ -24,9 +24,10 @@ import { useApp } from '@/components/AppProvider';
 import { useRoomStream } from '@/hooks/useRoomStream';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { TimerRing } from '@/components/TimerRing';
-import { PodiumDisplay, StandingsList } from '@/components/PodiumAndStandings';
+import { PodiumDisplay, DualStandingsView, StandingsList } from '@/components/PodiumAndStandings';
 import { apiFetch } from '@/src/lib/api-client';
 import { LANGUAGE_META, pickLocalizedOptions, pickLocalizedText } from '@/src/lib/i18n';
+import { formatResponseTime } from '@/src/lib/scoring';
 import { playSound } from '@/src/lib/sound';
 import type { LanguageCode } from '@/src/db/schema';
 import type { RoomSnapshot } from '@/src/lib/room-engine';
@@ -62,8 +63,6 @@ export default function PlayRoomPage() {
   const params = useParams<{ code: string }>();
   const code = (params?.code ?? '').toUpperCase();
   const {
-    lang,
-    setLang,
     t,
     theme,
     toggleTheme,
@@ -165,7 +164,7 @@ export default function PlayRoomPage() {
         method: 'POST',
         body: JSON.stringify({
           nickname: nickname.trim(),
-          language: lang,
+          language: 'en',
           avatarConfig: avatar,
         }),
       });
@@ -191,15 +190,10 @@ export default function PlayRoomPage() {
     }
   };
 
-  const handleLanguageChange = async (nextLang: LanguageCode) => {
-    setLang(nextLang);
-    if (snapshot?.me) {
-      await apiFetch(`/api/rooms/${code}/profile`, {
-        method: 'POST',
-        body: JSON.stringify({ language: nextLang }),
-      }).catch(() => {});
-    }
+  const handleLanguageChange = async (_nextLang: LanguageCode) => {
+    // Question language is configured independently per question.
   };
+  void handleLanguageChange;
 
   if (notFound) {
     return (
@@ -232,11 +226,11 @@ export default function PlayRoomPage() {
     );
   }
 
-  const activeLang: LanguageCode = snapshot?.me?.language ?? lang;
   const q = snapshot?.currentQuestion ?? null;
-  const localizedPrompt = q ? pickLocalizedText(q.prompt, activeLang) : null;
-  const localizedOptions = q ? pickLocalizedOptions(q.options, activeLang) : null;
-  const localizedExplanation = q?.explanation ? pickLocalizedText(q.explanation, activeLang) : null;
+  const questionLang: LanguageCode = q?.language ?? 'en';
+  const localizedPrompt = q ? pickLocalizedText(q.prompt, questionLang) : null;
+  const localizedOptions = q ? pickLocalizedOptions(q.options, questionLang) : null;
+  const localizedExplanation = q?.explanation ? pickLocalizedText(q.explanation, questionLang) : null;
   const chosenIdx = snapshot?.me?.myAnswer?.optionIndex ?? localSelectedOption;
 
   return (
@@ -289,14 +283,18 @@ export default function PlayRoomPage() {
         </div>
       </header>
 
-      <main className="flex-1 mx-auto w-full max-w-4xl px-4 py-6 flex flex-col">
+      <main
+        className={`flex-1 mx-auto w-full px-4 py-6 flex flex-col ${
+          snapshot?.phase === 'standings' ? 'max-w-6xl' : 'max-w-4xl'
+        }`}
+      >
         {!snapshot ? (
           <div className="flex-1 flex items-center justify-center text-sm text-slate-500">…</div>
         ) : needsJoin ? (
           <div className="max-w-md w-full mx-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161B22] p-6 sm:p-8 mt-6">
             <p className="text-xs font-mono font-bold text-[#2563EB] mb-2">{code}</p>
             <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
-              {pickLocalizedText(snapshot.quizTitle, activeLang).text}
+              {pickLocalizedText(snapshot.quizTitle, 'en').text}
             </h1>
             {snapshot.isRanked && !user && (
               <div className="mt-4 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex items-start justify-between gap-3">
@@ -323,22 +321,9 @@ export default function PlayRoomPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-2">
-                {(['en', 'ta', 'hi'] as LanguageCode[]).map((l) => (
-                  <button
-                    key={l}
-                    type="button"
-                    onClick={() => setLang(l)}
-                    className={`h-10 rounded-lg text-xs font-semibold border cursor-pointer ${
-                      lang === l
-                        ? 'border-[#2563EB] bg-[#2563EB]/10 text-[#1D4ED8] dark:text-[#93C5FD]'
-                        : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
-                    }`}
-                  >
-                    {LANGUAGE_META[l].nativeLabel}
-                  </button>
-                ))}
-              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Each question plays in its own configured language (English, Tamil, or Hindi).
+              </p>
 
               {joinError && <p className="text-xs font-medium text-[#E11D48]">{joinError}</p>}
 
@@ -379,25 +364,9 @@ export default function PlayRoomPage() {
                   )}
 
                   <div className="mt-6 pt-5 border-t border-slate-100 dark:border-slate-800">
-                    <p className="text-xs font-semibold text-slate-600 dark:text-slate-400 mb-3">
-                      {t.room.changeLanguage}
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Each question uses its own configured language (English, Tamil, or Hindi). Controls stay in English.
                     </p>
-                    <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800">
-                      {(['en', 'ta', 'hi'] as LanguageCode[]).map((l) => (
-                        <button
-                          key={l}
-                          type="button"
-                          onClick={() => void handleLanguageChange(l)}
-                          className={`px-4 py-2 text-xs font-semibold rounded-md cursor-pointer transition-colors ${
-                            activeLang === l
-                              ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                              : 'text-slate-600 dark:text-slate-300'
-                          }`}
-                        >
-                          {LANGUAGE_META[l].nativeLabel}
-                        </button>
-                      ))}
-                    </div>
                   </div>
                 </div>
 
@@ -417,7 +386,7 @@ export default function PlayRoomPage() {
                             {p.nickname}
                           </div>
                           <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                            {LANGUAGE_META[p.language].short}
+                            {p.connected ? 'Ready' : 'Reconnecting'}
                           </div>
                         </div>
                       </div>
@@ -466,10 +435,15 @@ export default function PlayRoomPage() {
                 >
                   <div className="flex items-center justify-between gap-4">
                     <div>
-                      <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
-                        {t.room.questionOf} {snapshot.currentQuestionIndex + 1} /{' '}
-                        {snapshot.totalQuestions} · {q.category}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
+                          {t.room.questionOf} {snapshot.currentQuestionIndex + 1} /{' '}
+                          {snapshot.totalQuestions} · {q.category}
+                        </p>
+                        <span className="px-2 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-800 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                          {LANGUAGE_META[questionLang].nativeLabel}
+                        </span>
+                      </div>
                       {(localizedPrompt.isFallback || localizedOptions.isFallback) && (
                         <p className="mt-1 text-xs text-amber-700 dark:text-amber-300 inline-flex items-center gap-1">
                           <AlertTriangle className="w-3.5 h-3.5" />
@@ -526,10 +500,12 @@ export default function PlayRoomPage() {
                                 ? t.room.youAreRight
                                 : t.room.youAreWrong}
                           </div>
-                          {snapshot.me?.myAnswer?.isCorrect && (
+                          {snapshot.me?.myAnswer && (
                             <div className="text-xs tabular-nums">
-                              {t.room.basePoints} +{snapshot.me.myAnswer.basePoints} ·{' '}
-                              {t.room.speedBonus} +{snapshot.me.myAnswer.speedBonus}
+                              {snapshot.me.myAnswer.isCorrect
+                                ? `${t.room.basePoints} +${snapshot.me.myAnswer.basePoints} · ${t.room.speedBonus} +${snapshot.me.myAnswer.speedBonus} · `
+                                : ''}
+                              Time: {formatResponseTime(snapshot.me.myAnswer.elapsedMs)}
                             </div>
                           )}
                         </div>
@@ -635,20 +611,29 @@ export default function PlayRoomPage() {
                 animate={{ opacity: 1, y: 0 }}
                 className="space-y-6"
               >
-                <div className="flex items-center justify-between">
-                  <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
+                <div className="flex items-center justify-between gap-4">
+                  <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
                     {t.room.standings}
                   </h1>
                   <span className="font-mono text-sm font-bold text-[#2563EB]">
                     {t.room.yourRank} #{snapshot.me?.rank ?? '-'}
                   </span>
                 </div>
-                <StandingsList
-                  players={snapshot.players}
-                  mePlayerId={snapshot.me?.playerId}
-                  pointsLabel={t.room.points}
-                  youLabel={t.room.you}
-                />
+                {snapshot.standings ? (
+                  <DualStandingsView
+                    standings={snapshot.standings}
+                    mePlayerId={snapshot.me?.playerId}
+                    youLabel={t.room.you}
+                  />
+                ) : (
+                  <StandingsList
+                    players={snapshot.players}
+                    mePlayerId={snapshot.me?.playerId}
+                    pointsLabel={t.room.points}
+                    youLabel={t.room.you}
+                    maxRows={10}
+                  />
+                )}
               </motion.section>
             )}
 

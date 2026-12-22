@@ -57,7 +57,6 @@ export function HostStudio() {
     authError,
     clearAuthError,
     t,
-    lang,
   } = useApp();
   const hasHostAccess = Boolean(user);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
@@ -95,7 +94,6 @@ export function HostStudio() {
   const [approvedChecked, setApprovedChecked] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState('');
-  const [editLang, setEditLang] = useState<LanguageCode>('en');
 
   const loadQuizzes = useCallback(async () => {
     if (!hasHostAccess) return;
@@ -188,7 +186,6 @@ export function HostStudio() {
       setSummary(data.summary ?? null);
       setSourceLanguages(data.sourceLanguages ?? present);
       setApprovedChecked(false);
-      if (data.sourceLanguages?.[0]) setEditLang(data.sourceLanguages[0]);
     } catch {
       setParseError(t.errors.generic);
     } finally {
@@ -213,6 +210,7 @@ export function HostStudio() {
       {
         questionNumber: nextNum,
         category: 'General',
+        language: 'en',
         timeLimitSec: 15,
         correctIndex: 0,
         prompt: { en: '', ta: '', hi: '' },
@@ -253,10 +251,15 @@ export function HostStudio() {
           description: {
             en: `${draftQuestions.length} question multilingual quiz`,
           },
-          sourceLanguages,
+          sourceLanguages: Array.from(
+            new Set(draftQuestions.map((q) => q.language ?? 'en'))
+          ) as LanguageCode[],
           isRanked,
           isApproved: approvedChecked,
-          questions: draftQuestions,
+          questions: draftQuestions.map((q) => ({
+            ...q,
+            language: q.language ?? 'en',
+          })),
         }),
       });
       const data = (await res.json()) as { error?: string };
@@ -555,7 +558,7 @@ export function HostStudio() {
                     · {quiz.sourceLanguages.map((l) => LANGUAGE_META[l].nativeLabel).join(', ')}
                   </div>
                   <h3 className="mt-2 text-lg font-bold text-slate-900 dark:text-white">
-                    {pickLocalizedText(quiz.title, lang).text}
+                    {pickLocalizedText(quiz.title, 'en').text}
                   </h3>
                 </div>
 
@@ -771,38 +774,26 @@ export function HostStudio() {
 
               {/* Editable Question Cards */}
               <div className="lg:col-span-7 space-y-5">
-                {/* Language Switcher for editing */}
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-200/70 dark:bg-slate-800">
-                    {(['en', 'ta', 'hi'] as LanguageCode[]).map((l) => (
-                      <button
-                        key={l}
-                        type="button"
-                        onClick={() => setEditLang(l)}
-                        className={`px-3 py-1.5 text-xs font-semibold rounded-md cursor-pointer ${
-                          editLang === l
-                            ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                            : 'text-slate-600 dark:text-slate-300'
-                        }`}
-                      >
-                        {LANGUAGE_META[l].nativeLabel}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-400">
+                  Select a language independently for each question. Different questions in the same quiz can use English, Tamil, or Hindi.
+                </p>
 
                 {draftQuestions.map((q, idx) => {
-                  const opts = q.options[editLang] ?? ['', '', '', ''];
+                  const qLang: LanguageCode = q.language ?? 'en';
+                  const opts = q.options[qLang] ?? ['', '', '', ''];
                   return (
                     <div
                       key={`${q.questionNumber}-${idx}`}
                       className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161B22] p-5 space-y-4"
                     >
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="text-sm font-bold text-slate-900 dark:text-white">
-                          Q{q.questionNumber}
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+                          <span>Q{q.questionNumber}</span>
+                          <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                            {LANGUAGE_META[qLang].nativeLabel}
+                          </span>
                           {q.ocrFlagged && (
-                            <span className="ml-2 text-xs font-medium text-amber-700 dark:text-amber-300">
+                            <span className="text-xs font-medium text-amber-700 dark:text-amber-300">
                               · {t.host.ocrBadge}
                             </span>
                           )}
@@ -832,14 +823,14 @@ export function HostStudio() {
 
                       <textarea
                         rows={2}
-                        value={q.prompt[editLang] ?? ''}
+                        value={q.prompt[qLang] ?? ''}
                         onChange={(e) =>
                           updateQuestionField(idx, (item) => ({
                             ...item,
-                            prompt: { ...item.prompt, [editLang]: e.target.value },
+                            prompt: { ...item.prompt, [qLang]: e.target.value },
                           }))
                         }
-                        placeholder={`Question prompt (${LANGUAGE_META[editLang].label})`}
+                        placeholder={`Question prompt (${LANGUAGE_META[qLang].label})`}
                         className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-3 text-sm text-slate-900 dark:text-white"
                       />
 
@@ -852,19 +843,37 @@ export function HostStudio() {
                             onChange={(e) =>
                               updateQuestionField(idx, (item) => {
                                 const cur: [string, string, string, string] = [
-                                  ...(item.options[editLang] ?? ['', '', '', '']),
+                                  ...(item.options[qLang] ?? ['', '', '', '']),
                                 ] as [string, string, string, string];
                                 cur[oi] = e.target.value;
-                                return { ...item, options: { ...item.options, [editLang]: cur } };
+                                return { ...item, options: { ...item.options, [qLang]: cur } };
                               })
                             }
-                            placeholder={`Option ${['A', 'B', 'C', 'D'][oi]}`}
+                            placeholder={`Option ${['A', 'B', 'C', 'D'][oi]} (${LANGUAGE_META[qLang].label})`}
                             className="h-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 text-xs text-slate-900 dark:text-white"
                           />
                         ))}
                       </div>
 
-                      <div className="grid grid-cols-3 gap-3">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <label className="text-xs text-slate-600 dark:text-slate-400">
+                          Question Language
+                          <select
+                            value={qLang}
+                            onChange={(e) =>
+                              updateQuestionField(idx, (item) => ({
+                                ...item,
+                                language: e.target.value as LanguageCode,
+                              }))
+                            }
+                            className="mt-1 w-full h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs text-slate-900 dark:text-white"
+                          >
+                            <option value="en">English</option>
+                            <option value="ta">Tamil (தமிழ்)</option>
+                            <option value="hi">Hindi (हिन्दी)</option>
+                          </select>
+                        </label>
+
                         <label className="text-xs text-slate-600 dark:text-slate-400">
                           {t.host.correctAnswerLabel}
                           <select

@@ -18,7 +18,7 @@ export async function GET(
     return new Response(sampleText, {
       headers: {
         'Content-Type': 'text/plain; charset=utf-8',
-        'Content-Disposition': `attachment; filename="fastest-finger-sample-${lang}.txt"`,
+        'Content-Disposition': `attachment; filename="enna-speed-da-sample-${lang}.txt"`,
       },
     });
   }
@@ -31,7 +31,7 @@ export async function GET(
   const bold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
   const page = pdfDoc.addPage([595, 842]);
 
-  page.drawText(`Fastest Finger First - Sample Question Sheet (${lang.toUpperCase()})`, {
+  page.drawText(`Enna Speed Da! - Sample Question Sheet (${lang.toUpperCase()})`, {
     x: 42,
     y: 790,
     size: 14,
@@ -82,7 +82,7 @@ export async function GET(
   return new Response(Buffer.from(bytes), {
     headers: {
       'Content-Type': 'application/pdf',
-      'Content-Disposition': `attachment; filename="fastest-finger-sample-${lang}.pdf"`,
+      'Content-Disposition': `attachment; filename="enna-speed-da-sample-${lang}.pdf"`,
       'Cache-Control': 'public, max-age=3600',
     },
   });

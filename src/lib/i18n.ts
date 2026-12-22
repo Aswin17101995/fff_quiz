@@ -209,7 +209,7 @@ export interface Dictionary {
 }
 
 const en: Dictionary = {
-  brand: 'Fastest Finger First',
+  brand: 'Enna Speed Da!',
   nav: {
     play: 'Play',
     host: 'Host Studio',
@@ -219,9 +219,9 @@ const en: Dictionary = {
     signOut: 'Sign out',
   },
   hero: {
-    title: 'Compete live at full speed in three languages',
+    title: 'Compete live at full speed — question by question',
     subtitle:
-      'Answer in English, Tamil, or Hindi on the same synchronized timer. Up to 100 players per room, scored on server receipt time.',
+      'Independent timers per question, dual Top 10 standings after every round, and per-question English, Tamil, or Hindi content. Up to 100 players per room.',
     joinTitle: 'Join a live room',
     joinSubtitle: 'Enter a 6-character code or scan the host QR code.',
     roomCodeLabel: 'Room code',
@@ -234,12 +234,12 @@ const en: Dictionary = {
     browseQuizzes: 'Ready-to-play quizzes',
     latencyNote:
       'Answers are timed when they reach the server. Your timer ring syncs to the server clock to keep every player fair.',
-    featuredQuizzes: 'Featured trilingual quizzes',
+    featuredQuizzes: 'Featured quizzes',
     questionsCount: 'questions',
     rankedLabel: 'Ranked',
     casualLabel: 'Casual',
     hostThisQuiz: 'Launch room',
-    quickJoinNote: 'Guests can play casual rooms immediately. Sign in with Google to host or earn global ranks.',
+    quickJoinNote: 'Guests can play casual rooms immediately. Each question displays in its own configured language.',
   },
   theme: {
     light: 'Light',
@@ -253,7 +253,7 @@ const en: Dictionary = {
     nicknameLong: 'Nickname must be 24 characters or fewer.',
     nicknameChars: 'Use letters, numbers, spaces, dots, hyphens, or underscores only.',
     nicknameProfanity: 'Please pick a respectful nickname.',
-    authRequired: 'Sign in with Google to continue.',
+    authRequired: 'Sign in to continue.',
     hostOnly: 'Only the room host can perform this action.',
     alreadyAnswered: 'Your answer for this question is already locked in.',
     lateAnswer: 'Time is up — late answers are ignored.',
@@ -318,7 +318,7 @@ const en: Dictionary = {
   host: {
     title: 'Host Studio',
     subtitle: 'Import question PDFs in English, Tamil, and Hindi, verify OCR flags, and launch live rooms.',
-    signInPrompt: 'Sign in with Google to upload PDFs, approve quizzes, and host multiplayer rooms.',
+    signInPrompt: 'Sign in to upload PDFs, approve quizzes, and host multiplayer rooms.',
     uploadTab: 'Import PDFs',
     libraryTab: 'Quiz Library',
     quizTitleEn: 'Quiz title (English)',
@@ -411,7 +411,7 @@ const en: Dictionary = {
 };
 
 const ta: Dictionary = {
-  brand: 'வேக விரல் முதலில்',
+  brand: 'Enna Speed Da!',
   nav: {
     play: 'விளையாடு',
     host: 'நடத்துநர்',
@@ -613,7 +613,7 @@ const ta: Dictionary = {
 };
 
 const hi: Dictionary = {
-  brand: 'फास्टेस्ट फिंगर फर्स्ट',
+  brand: 'Enna Speed Da!',
   nav: {
     play: 'खेलें',
     host: 'होस्ट स्टूडियो',

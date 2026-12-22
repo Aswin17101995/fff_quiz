@@ -33,6 +33,7 @@ interface LocalQuestion {
   id: number;
   questionNumber: number;
   category: string;
+  language: LanguageCode;
   timeLimitSec: number;
   correctIndex: number;
   prompt: LocalizedText;
@@ -63,7 +64,7 @@ interface AnswerLog {
   basePoints: number;
   speedBonus: number;
   points: number;
-  elapsedMs: number;
+  elapsedMs: number | null;
 }
 
 const OPTION_STYLES = [
@@ -79,7 +80,7 @@ function LocalPlayInner() {
   const searchParams = useSearchParams();
   const initialQuizId = searchParams.get('quizId');
 
-  const { lang, setLang, t, theme, toggleTheme, muted, toggleMute, avatar, nickname } = useApp();
+  const { t, theme, toggleTheme, muted, toggleMute, avatar, nickname } = useApp();
 
   const [quizzes, setQuizzes] = useState<LocalQuizSummary[]>([]);
   const [loadingList, setLoadingList] = useState(true);
@@ -156,7 +157,7 @@ function LocalPlayInner() {
             basePoints: 0,
             speedBonus: 0,
             points: 0,
-            elapsedMs: q.timeLimitSec * 1000,
+            elapsedMs: null,
           };
           setLastResult(timeoutEntry);
           setHistory((prev) => [...prev, timeoutEntry]);
@@ -283,15 +284,17 @@ function LocalPlayInner() {
   }, [beginQuestion, handleSelectOption, phase, qIdx, questions]);
 
   const currentQuestion = questions[qIdx] ?? null;
-  const localizedPrompt = currentQuestion ? pickLocalizedText(currentQuestion.prompt, lang) : null;
-  const localizedOptions = currentQuestion ? pickLocalizedOptions(currentQuestion.options, lang) : null;
+  const currentQuestionLang: LanguageCode = currentQuestion?.language ?? 'en';
+  const localizedPrompt = currentQuestion ? pickLocalizedText(currentQuestion.prompt, currentQuestionLang) : null;
+  const localizedOptions = currentQuestion ? pickLocalizedOptions(currentQuestion.options, currentQuestionLang) : null;
   const localizedExplanation = currentQuestion?.explanation
-    ? pickLocalizedText(currentQuestion.explanation, lang)
+    ? pickLocalizedText(currentQuestion.explanation, currentQuestionLang)
     : null;
+  const answeredLogs = history.filter((h) => h.elapsedMs !== null);
   const avgMs =
-    history.length > 0
-      ? Math.round(history.reduce((sum, h) => sum + h.elapsedMs, 0) / history.length)
-      : 0;
+    answeredLogs.length > 0
+      ? Math.round(answeredLogs.reduce((sum, h) => sum + (h.elapsedMs ?? 0), 0) / answeredLogs.length)
+      : null;
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F7F8FA] dark:bg-[#0D1117]">
@@ -308,23 +311,6 @@ function LocalPlayInner() {
             <span className="font-mono text-sm font-bold tabular-nums text-[#2563EB] mr-1">
               {totalScore.toLocaleString()}
             </span>
-
-            <div className="hidden sm:inline-flex items-center gap-1 p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800">
-              {(['en', 'ta', 'hi'] as LanguageCode[]).map((code) => (
-                <button
-                  key={code}
-                  type="button"
-                  onClick={() => setLang(code)}
-                  className={`px-2 py-1 text-[11px] font-semibold rounded cursor-pointer ${
-                    lang === code
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                      : 'text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  {LANGUAGE_META[code].short}
-                </button>
-              ))}
-            </div>
 
             <button
               type="button"
@@ -373,23 +359,6 @@ function LocalPlayInner() {
                 </div>
               </div>
 
-              <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-200/70 dark:bg-slate-800 sm:hidden">
-                {(['en', 'ta', 'hi'] as LanguageCode[]).map((code) => (
-                  <button
-                    key={code}
-                    type="button"
-                    onClick={() => setLang(code)}
-                    className={`px-3 py-1.5 text-xs font-semibold rounded-md cursor-pointer ${
-                      lang === code
-                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                        : 'text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    {LANGUAGE_META[code].nativeLabel}
-                  </button>
-                ))}
-              </div>
-
               {loadingList ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                   {[1, 2].map((n) => (
@@ -409,10 +378,10 @@ function LocalPlayInner() {
                           {quiz.sourceLanguages.map((l) => LANGUAGE_META[l].nativeLabel).join(', ')}
                         </p>
                         <h2 className="mt-2 text-lg font-bold text-slate-900 dark:text-white">
-                          {pickLocalizedText(quiz.title, lang).text}
+                          {pickLocalizedText(quiz.title, 'en').text}
                         </h2>
                         <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                          {pickLocalizedText(quiz.description, lang).text}
+                          {pickLocalizedText(quiz.description, 'en').text}
                         </p>
                       </div>
                       <button
@@ -460,10 +429,15 @@ function LocalPlayInner() {
                 className="flex-1 flex flex-col gap-5"
               >
                 <div className="flex items-center justify-between gap-4">
-                  <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
-                    {t.room.questionOf} {qIdx + 1} / {questions.length} · {currentQuestion.category}
-                    {streak > 1 ? ` · ${streak} ${t.room.streak}` : ''}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
+                      {t.room.questionOf} {qIdx + 1} / {questions.length} · {currentQuestion.category}
+                      {streak > 1 ? ` · ${streak} ${t.room.streak}` : ''}
+                    </p>
+                    <span className="px-2 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-800 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                      {LANGUAGE_META[currentQuestionLang].nativeLabel}
+                    </span>
+                  </div>
                   {phase === 'question' && (
                     <TimerRing
                       endsAtMs={phaseEndsAtMs}
@@ -604,7 +578,7 @@ function LocalPlayInner() {
                   {totalScore.toLocaleString()} {t.room.points}
                 </h1>
                 <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-                  {pickLocalizedText(activeQuiz.title, lang).text}
+                  {pickLocalizedText(activeQuiz.title, 'en').text}
                 </p>
               </div>
 
