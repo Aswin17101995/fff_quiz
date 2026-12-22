@@ -55,3 +55,4 @@ ROOM_CODE=K7M2P9 node tests/load-test-100.mjs
 ## Scaling Notes
 For multi-instance production deployment behind a load balancer, replace the in-memory `Map<string, LiveRoom>` pub/sub listener set in `src/lib/room-engine.ts` with a Redis pub/sub adapter (`ioredis` channels `room:<code>`) while keeping PostgreSQL as the system of record for users, quizzes, rooms, and `ranked_attempts`.
 # fff_quiz
+# fff_quiz
