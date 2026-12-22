@@ -87,7 +87,14 @@ export async function POST(req: Request) {
 
   const byLang: Partial<Record<LanguageCode, ParsedSingleQuestion[]>> = {};
   const ocrUsedLanguages: LanguageCode[] = [];
-  const extractionNotes: Array<{ lang: LanguageCode; method: 'text' | 'ocr'; reason?: string; count: number }> = [];
+  const extractionNotes: Array<{
+    lang: LanguageCode;
+    method: 'text' | 'ocr';
+    reason?: string;
+    count: number;
+    rawTextPreview?: string;
+    totalPages?: number;
+  }> = [];
 
   for (const lang of ['en', 'ta', 'hi'] as LanguageCode[]) {
     const file = formData.get(lang);
@@ -109,20 +116,35 @@ export async function POST(req: Request) {
     }
 
     let extractedText = '';
+    let totalPages: number | undefined;
+    let extractError: string | undefined;
     let usedOcr = false;
     let ocrReason: string | undefined;
 
     try {
       const pdf = await getDocumentProxy(new Uint8Array(buffer));
-      const { text } = await extractText(pdf, { mergePages: true });
-      extractedText = Array.isArray(text) ? text.join('\n') : text;
-    } catch {
+      const mergedResult = await extractText(pdf, { mergePages: true });
+      totalPages = mergedResult.totalPages;
+      extractedText = Array.isArray(mergedResult.text)
+        ? mergedResult.text.join('\n')
+        : (mergedResult.text ?? '');
+
+      if (!extractedText.trim()) {
+        const pagedResult = await extractText(pdf, { mergePages: false });
+        totalPages = pagedResult.totalPages;
+        extractedText = Array.isArray(pagedResult.text)
+          ? pagedResult.text.join('\n\n')
+          : String(pagedResult.text ?? '');
+      }
+    } catch (err) {
+      console.error(`unpdf extraction failed for ${lang}:`, err);
+      extractError = err instanceof Error ? err.message : 'PDF text extraction error';
       extractedText = '';
     }
 
     const check = detectGarbledOrScannedText(extractedText, lang);
     if (check.garbled) {
-      ocrReason = check.reason;
+      ocrReason = extractError ? `${check.reason} (${extractError})` : check.reason;
       try {
         const ocrText = await runGeminiPdfOcr(buffer, lang);
         if (ocrText.length > 0) {
@@ -131,18 +153,30 @@ export async function POST(req: Request) {
           ocrUsedLanguages.push(lang);
         }
       } catch (err) {
+        const msg = err instanceof Error ? err.message : 'OCR error';
         console.error(`OCR fallback failed for ${lang}:`, err);
-        ocrReason = `${check.reason ?? 'Garbled PDF'} (OCR fallback failed — please inspect manually.)`;
+        ocrReason = process.env['GEMINI_API_KEY']
+          ? `${ocrReason ?? 'Garbled PDF'} (OCR fallback failed: ${msg})`
+          : `${ocrReason ?? 'Scanned/garbled PDF'} — set GEMINI_API_KEY in .env to enable OCR fallback, or paste the text directly below.`;
       }
     }
 
     const parsedQuestions = parseQuestionText(extractedText, lang, usedOcr);
     byLang[lang] = parsedQuestions;
+
+    if (parsedQuestions.length === 0 && !ocrReason) {
+      ocrReason = extractedText.trim().length > 0
+        ? 'Text was extracted from the PDF, but no questions matched the expected format (Q1. / 1., A)–D), Answer:). Review the extracted text below.'
+        : 'No readable text could be extracted from this PDF.';
+    }
+
     extractionNotes.push({
       lang,
       method: usedOcr ? 'ocr' : 'text',
       reason: ocrReason,
       count: parsedQuestions.length,
+      rawTextPreview: extractedText.slice(0, 6000),
+      totalPages,
     });
   }
 

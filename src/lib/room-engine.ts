@@ -638,12 +638,22 @@ export function joinOrRejoinRoom(params: {
 }): { player: RoomPlayer; rejoined: boolean } {
   const { room, playerId, userId, nickname, language, avatarConfig } = params;
   const now = Date.now();
+  const cleanNick = nickname.trim();
+  const normalizedNick = cleanNick.toLowerCase();
+
+  // Enforce unique player nickname per room (case-insensitive), allowing same playerId to rejoin
+  for (const other of room.players.values()) {
+    if (other.playerId !== playerId && other.nickname.trim().toLowerCase() === normalizedNick) {
+      throw new Error('NICKNAME_EXISTS');
+    }
+  }
+
   const existing = room.players.get(playerId);
 
   if (existing) {
     existing.connected = true;
     existing.lastSeenMs = now;
-    existing.nickname = nickname || existing.nickname;
+    existing.nickname = cleanNick || existing.nickname;
     existing.language = language;
     existing.avatarConfig = avatarConfig;
     if (userId !== null && existing.userId === null) existing.userId = userId;

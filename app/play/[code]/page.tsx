@@ -175,6 +175,7 @@ export default function PlayRoomPage() {
       };
       if (!res.ok) {
         if (data.code === 'ROOM_FULL') setJoinError(t.errors.roomFull);
+        else if (data.code === 'NICKNAME_EXISTS') setJoinError(t.errors.nicknameExists);
         else if (data.code === 'NICKNAME_PROFANITY') setJoinError(t.errors.nicknameProfanity);
         else setJoinError(data.error || t.errors.generic);
         return;

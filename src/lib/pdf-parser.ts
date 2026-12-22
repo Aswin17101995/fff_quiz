@@ -115,14 +115,47 @@ export function parseQuestionText(
   lang: LanguageCode,
   ocrFlagged = false
 ): ParsedSingleQuestion[] {
-  const normalized = rawText.replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
+  // Normalize PDF quirks: CRLF, zero-width chars, non-breaking spaces
+  const normalized = rawText
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/\u00A0/g, ' ')
+    .trim();
   if (!normalized) return [];
 
-  // Split on lines starting with Q<number>. or Q<number>) or Q<number>:
-  const chunks = normalized
-    .split(/(?=(?:^|\n)\s*Q\s*\d+\s*[.):\-])/i)
+  // Split inline options like "A) Foo  B) Bar  C) Baz  D) Qux" onto separate lines,
+  // while leaving Answer:/Time:/Category:/Explanation: lines untouched.
+  const lineExpanded = normalized
+    .split('\n')
+    .map((line) => {
+      if (
+        /^(?:Correct\s+Answer|Answer|Correct|Ans|Key|Time\s+Limit|Time|Duration|Timer|Category|Topic|Subject|Explanation|Solution|Note|Hint)\s*[:.\-=]/i.test(
+          line.trim()
+        )
+      ) {
+        return line;
+      }
+      return line.replace(/(\S)\s+(?=(?:\([A-D]\)|\[[A-D]\]|[A-D][).:])\s+\S)/gi, '$1\n');
+    })
+    .join('\n');
+
+  // Primary split: Q1. / Q1) / Q1: / Question 1. / Question 1:
+  const qHeaderRe = /(?:^|\n)\s*(?:Q(?:uestion)?\s*\d+\s*[.):\-])/i;
+  let chunks = lineExpanded
+    .split(/(?=(?:^|\n)\s*Q(?:uestion)?\s*\d+\s*[.):\-])/i)
     .map((c) => c.trim())
-    .filter((c) => /^Q\s*\d+\s*[.):\-]/i.test(c));
+    .filter((c) => qHeaderRe.test(c));
+
+  // Fallback split for standard numbered PDFs like "1. What is ...?"
+  let usedNumericHeader = false;
+  if (chunks.length === 0) {
+    chunks = lineExpanded
+      .split(/(?=(?:^|\n)\s*\d{1,3}\s*[.)]\s+)/)
+      .map((c) => c.trim())
+      .filter((c) => /^\d{1,3}\s*[.)]\s+\S/.test(c));
+    usedNumericHeader = chunks.length > 0;
+  }
 
   const seenNumbers = new Map<number, number>();
   const results: ParsedSingleQuestion[] = [];
@@ -142,11 +175,13 @@ export function parseQuestionText(
       .map((l) => l.trim())
       .filter((l) => l.length > 0);
 
-    const headerMatch = lines[0]?.match(/^Q\s*(\d+)\s*[.):\-]\s*(.*)$/i);
+    const headerMatch = usedNumericHeader
+      ? lines[0]?.match(/^(\d{1,3})\s*[.)]\s*(.*)$/)
+      : lines[0]?.match(/^Q(?:uestion)?\s*(\d+)\s*[.):\-]\s*(.*)$/i);
     if (!headerMatch) continue;
 
     const questionNumber = Number.parseInt(headerMatch[1]!, 10);
-    let promptParts: string[] = headerMatch[2] ? [headerMatch[2].trim()] : [];
+    const promptParts: string[] = headerMatch[2] ? [headerMatch[2].trim()] : [];
     const options: [string, string, string, string] = ['', '', '', ''];
     let correctIndex: number | null = null;
     let timeLimitSec = 15;
@@ -157,18 +192,17 @@ export function parseQuestionText(
 
     for (let i = 1; i < lines.length; i++) {
       const line = lines[i]!;
-      const optMatch = line.match(/^([A-D])\s*[).:\-]\s*(.+)$/i);
-      const answerMatch = line.match(/^Answer\s*:\s*([A-D])/i);
-      const timeMatch = line.match(/^Time\s*:\s*(\d+)/i);
-      const catMatch = line.match(/^Category\s*:\s*(.+)$/i);
-      const expMatch = line.match(/^Explanation\s*:\s*(.+)$/i);
+      const optMatch = line.match(/^(?:\(([A-D])\)|\[([A-D])\]|([A-D])\s*[).:\-])\s*(.+)$/i);
+      const answerMatch = line.match(
+        /^(?:Correct\s+Answer|Answer|Correct|Ans|Key)\s*[:.\-=]?\s*\(?([A-D])\)?\b/i
+      );
+      const timeMatch = line.match(
+        /^(?:Time\s+Limit|Time|Duration|Timer)\s*[:.\-=]?\s*(\d+)\s*(?:s|sec|secs|seconds)?/i
+      );
+      const catMatch = line.match(/^(?:Category|Topic|Subject)\s*[:.\-=]\s*(.+)$/i);
+      const expMatch = line.match(/^(?:Explanation|Solution|Note|Hint)\s*[:.\-=]\s*(.+)$/i);
 
-      if (optMatch) {
-        const idx = LETTER_TO_INDEX[optMatch[1]!.toUpperCase()] ?? 0;
-        options[idx] = optMatch[2]!.trim();
-        currentSection = 'option';
-        activeOptIndex = idx;
-      } else if (answerMatch) {
+      if (answerMatch) {
         correctIndex = LETTER_TO_INDEX[answerMatch[1]!.toUpperCase()] ?? null;
       } else if (timeMatch) {
         const parsed = Number.parseInt(timeMatch[1]!, 10);
@@ -180,6 +214,12 @@ export function parseQuestionText(
       } else if (expMatch) {
         explanation = expMatch[1]!.trim();
         currentSection = 'explanation';
+      } else if (optMatch) {
+        const letter = (optMatch[1] ?? optMatch[2] ?? optMatch[3] ?? 'A').toUpperCase();
+        const idx = LETTER_TO_INDEX[letter] ?? 0;
+        options[idx] = (optMatch[4] ?? '').trim();
+        currentSection = 'option';
+        activeOptIndex = idx;
       } else {
         if (currentSection === 'prompt') promptParts.push(line);
         else if (currentSection === 'explanation') explanation = `${explanation} ${line}`.trim();

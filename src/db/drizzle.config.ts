@@ -3,7 +3,10 @@ import * as dotenv from 'dotenv';
 
 dotenv.config();
 
-const databaseUrl = process.env['DATABASE_URL']?.trim();
+const sqlHostRaw = process.env['SQL_HOST']?.trim();
+const databaseUrl =
+  process.env['DATABASE_URL']?.trim() ||
+  (sqlHostRaw && /^postgres(?:ql)?:\/\//i.test(sqlHostRaw) ? sqlHostRaw : undefined);
 const sqlHost = process.env['SQL_HOST'];
 const sqlDbName = process.env['SQL_DB_NAME'];
 const user = process.env['SQL_ADMIN_USER'];

@@ -70,6 +70,7 @@ export interface Dictionary {
     nicknameLong: string;
     nicknameChars: string;
     nicknameProfanity: string;
+    nicknameExists: string;
     authRequired: string;
     hostOnly: string;
     alreadyAnswered: string;
@@ -253,6 +254,7 @@ const en: Dictionary = {
     nicknameLong: 'Nickname must be 24 characters or fewer.',
     nicknameChars: 'Use letters, numbers, spaces, dots, hyphens, or underscores only.',
     nicknameProfanity: 'Please pick a respectful nickname.',
+    nicknameExists: 'User already existing',
     authRequired: 'Sign in to continue.',
     hostOnly: 'Only the room host can perform this action.',
     alreadyAnswered: 'Your answer for this question is already locked in.',
@@ -455,6 +457,7 @@ const ta: Dictionary = {
     nicknameLong: 'புனைபெயர் 24 எழுத்துகளுக்கு மேல் இருக்கக் கூடாது.',
     nicknameChars: 'எழுத்துகள், எண்கள், இடைவெளி மட்டும் பயன்படுத்தவும்.',
     nicknameProfanity: 'நாகரிகமான புனைபெயரைத் தேர்ந்தெடுக்கவும்.',
+    nicknameExists: 'User already existing',
     authRequired: 'தொடர Google மூலம் உள்நுழையவும்.',
     hostOnly: 'நடத்துநர் மட்டுமே இதைச் செய்ய முடியும்.',
     alreadyAnswered: 'இந்தக் கேள்விக்கு உங்கள் பதில் ஏற்கனவே பதிவானது.',
@@ -657,6 +660,7 @@ const hi: Dictionary = {
     nicknameLong: 'उपनाम 24 अक्षरों से अधिक नहीं हो सकता।',
     nicknameChars: 'केवल अक्षर, अंक, स्पेस, डॉट, हाइफ़न या अंडरस्कोर उपयोग करें।',
     nicknameProfanity: 'कृपया शालीन उपनाम चुनें।',
+    nicknameExists: 'User already existing',
     authRequired: 'आगे बढ़ने के लिए Google से साइन इन करें।',
     hostOnly: 'केवल रूम होस्ट यह कार्रवाई कर सकता है।',
     alreadyAnswered: 'इस प्रश्न का आपका उत्तर पहले ही लॉक हो चुका है।',

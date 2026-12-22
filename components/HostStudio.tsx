@@ -24,8 +24,13 @@ import {
 import { useApp } from './AppProvider';
 import { apiFetch } from '@/src/lib/api-client';
 import { LANGUAGE_META, pickLocalizedText } from '@/src/lib/i18n';
+import {
+  mergeMultilingualQuestions,
+  parseQuestionText,
+  type ImportSummaryStats,
+  type MergedQuestionDraft,
+} from '@/src/lib/pdf-parser';
 import type { LanguageCode, LocalizedText } from '@/src/db/schema';
-import type { ImportSummaryStats, MergedQuestionDraft } from '@/src/lib/pdf-parser';
 
 interface HostQuizRow {
   id: number;
@@ -43,6 +48,8 @@ interface ExtractionNote {
   method: 'text' | 'ocr';
   reason?: string;
   count: number;
+  rawTextPreview?: string;
+  totalPages?: number;
 }
 
 export function HostStudio() {
@@ -77,6 +84,9 @@ export function HostStudio() {
   const [files, setFiles] = useState<Partial<Record<LanguageCode, File>>>({});
   const [previewUrls, setPreviewUrls] = useState<Partial<Record<LanguageCode, string>>>({});
   const [previewLang, setPreviewLang] = useState<LanguageCode>('en');
+  const [previewTab, setPreviewTab] = useState<'pdf' | 'text'>('pdf');
+  const [manualText, setManualText] = useState('');
+  const [manualTextLang, setManualTextLang] = useState<LanguageCode>('en');
   const [parsing, setParsing] = useState(false);
   const [parseError, setParseError] = useState('');
   const [draftQuestions, setDraftQuestions] = useState<MergedQuestionDraft[]>([]);
@@ -180,12 +190,28 @@ export function HostStudio() {
         setParseError(data.error || t.errors.generic);
         return;
       }
-      setDraftQuestions(data.questions ?? []);
+      const notes = data.extractionNotes ?? [];
+      const parsedQs = data.questions ?? [];
+      setDraftQuestions(parsedQs);
       setGlobalWarnings(data.globalWarnings ?? []);
-      setExtractionNotes(data.extractionNotes ?? []);
+      setExtractionNotes(notes);
       setSummary(data.summary ?? null);
       setSourceLanguages(data.sourceLanguages ?? present);
       setApprovedChecked(false);
+
+      const firstWithText = notes.find((n) => n.rawTextPreview?.trim());
+      if (firstWithText?.rawTextPreview) {
+        setManualText(firstWithText.rawTextPreview);
+        setManualTextLang(firstWithText.lang);
+      }
+      if (parsedQs.length === 0) {
+        setPreviewTab('text');
+        setParseError(
+          firstWithText?.rawTextPreview
+            ? 'PDF text was read, but no questions matched the parser pattern. Review or adjust the extracted text below and click "Parse text".'
+            : 'Could not read text from this PDF. If it is scanned/image-based, set GEMINI_API_KEY in .env for OCR fallback or paste the questions below.'
+        );
+      }
     } catch {
       setParseError(t.errors.generic);
     } finally {
@@ -198,6 +224,29 @@ export function HostStudio() {
     updater: (q: MergedQuestionDraft) => MergedQuestionDraft
   ) => {
     setDraftQuestions((prev) => prev.map((q, i) => (i === idx ? updater(q) : q)));
+  };
+
+  const handleParseManualText = () => {
+    setParseError('');
+    setSaveMessage('');
+    const trimmed = manualText.trim();
+    if (!trimmed) {
+      setParseError('Paste question text before parsing.');
+      return;
+    }
+    const parsed = parseQuestionText(trimmed, manualTextLang, false);
+    if (parsed.length === 0) {
+      setParseError(
+        'No questions detected. Use "Q1. Question?" or "1. Question?", options "A) ... B) ... C) ... D) ...", and "Answer: B".'
+      );
+      return;
+    }
+    const merged = mergeMultilingualQuestions({ [manualTextLang]: parsed }, []);
+    setDraftQuestions(merged.questions);
+    setGlobalWarnings(merged.globalWarnings);
+    setSummary(merged.summary);
+    setSourceLanguages([manualTextLang]);
+    setApprovedChecked(false);
   };
 
   const handleAddQuestion = () => {
@@ -662,19 +711,56 @@ export function HostStudio() {
               {extractionNotes.map((note) => (
                 <div
                   key={note.lang}
-                  className={`rounded-xl border px-4 py-3 text-xs flex flex-wrap items-center justify-between gap-2 ${
-                    note.method === 'ocr'
+                  className={`rounded-xl border px-4 py-3 text-xs space-y-2 ${
+                    note.method === 'ocr' || note.count === 0
                       ? 'border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200'
                       : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161B22] text-slate-700 dark:text-slate-300'
                   }`}
                 >
-                  <span className="font-semibold">
-                    {LANGUAGE_META[note.lang].nativeLabel}: {note.count} questions ·{' '}
-                    {note.method === 'ocr' ? t.host.ocrBadge : 'Text layer extracted'}
-                  </span>
-                  {note.reason && <span>{note.reason}</span>}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold">
+                      {LANGUAGE_META[note.lang].nativeLabel}: {note.count} questions
+                      {note.totalPages ? ` · ${note.totalPages} page${note.totalPages === 1 ? '' : 's'}` : ''} ·{' '}
+                      {note.method === 'ocr' ? t.host.ocrBadge : 'Text layer extracted'}
+                    </span>
+                    {note.reason && <span>{note.reason}</span>}
+                  </div>
                 </div>
               ))}
+
+              {/* Show extracted text editor when 0 questions matched so host can immediately inspect & re-parse */}
+              {draftQuestions.length === 0 && (
+                <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161B22] p-5 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <span className="text-xs font-bold text-slate-900 dark:text-white">
+                      Extracted PDF text / paste questions
+                    </span>
+                    <select
+                      value={manualTextLang}
+                      onChange={(e) => setManualTextLang(e.target.value as LanguageCode)}
+                      className="h-8 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs text-slate-900 dark:text-white"
+                    >
+                      <option value="en">English</option>
+                      <option value="ta">Tamil (தமிழ்)</option>
+                      <option value="hi">Hindi (हिन्दी)</option>
+                    </select>
+                  </div>
+                  <textarea
+                    rows={8}
+                    value={manualText}
+                    onChange={(e) => setManualText(e.target.value)}
+                    placeholder={`Q1. What is the capital of Australia?\nA) Sydney\nB) Canberra\nC) Melbourne\nD) Perth\nAnswer: B\nTime: 15`}
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-3 font-mono text-xs text-slate-900 dark:text-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleParseManualText}
+                    className="px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold cursor-pointer"
+                  >
+                    Parse text into questions
+                  </button>
+                </div>
+              )}
 
               {globalWarnings.map((w, idx) => (
                 <div
@@ -734,15 +820,36 @@ export function HostStudio() {
           {/* Side-by-Side PDF Preview & Editable Question Cards */}
           {draftQuestions.length > 0 && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              {/* Original PDF Preview */}
+              {/* Original PDF Preview / Extracted Text */}
               <div className="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161B22] overflow-hidden lg:sticky lg:top-20">
-                <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-slate-900 dark:text-white">
-                    {t.host.originalPdfPreview}
-                  </span>
+                <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                  <div className="inline-flex gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewTab('pdf')}
+                      className={`px-2 py-1 text-[11px] font-semibold rounded cursor-pointer ${
+                        previewTab === 'pdf'
+                          ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      PDF Preview
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewTab('text')}
+                      className={`px-2 py-1 text-[11px] font-semibold rounded cursor-pointer ${
+                        previewTab === 'text'
+                          ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      Extracted Text
+                    </button>
+                  </div>
                   <div className="inline-flex gap-1">
                     {(['en', 'ta', 'hi'] as LanguageCode[])
-                      .filter((l) => previewUrls[l])
+                      .filter((l) => previewUrls[l] || extractionNotes.some((n) => n.lang === l))
                       .map((l) => (
                         <button
                           key={l}
@@ -759,12 +866,23 @@ export function HostStudio() {
                       ))}
                   </div>
                 </div>
-                {previewUrls[previewLang] ? (
-                  <iframe
-                    src={previewUrls[previewLang]}
-                    title="Uploaded PDF preview"
+                {previewTab === 'text' ? (
+                  <pre className="w-full h-[540px] overflow-auto bg-slate-50 dark:bg-slate-900 p-4 font-mono text-[11px] leading-relaxed text-slate-800 dark:text-slate-200 whitespace-pre-wrap">
+                    {extractionNotes.find((n) => n.lang === previewLang)?.rawTextPreview ||
+                      'No extracted text available for this language.'}
+                  </pre>
+                ) : previewUrls[previewLang] ? (
+                  <object
+                    data={previewUrls[previewLang]}
+                    type="application/pdf"
                     className="w-full h-[540px] bg-slate-100 dark:bg-slate-900"
-                  />
+                  >
+                    <iframe
+                      src={previewUrls[previewLang]}
+                      title="Uploaded PDF preview"
+                      className="w-full h-[540px] bg-slate-100 dark:bg-slate-900"
+                    />
+                  </object>
                 ) : (
                   <div className="h-[300px] flex items-center justify-center text-xs text-slate-500 p-6 text-center">
                     No PDF uploaded for this language.

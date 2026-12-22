@@ -86,6 +86,8 @@ export default function HomePage() {
         return t.errors.nicknameChars;
       case 'NICKNAME_PROFANITY':
         return t.errors.nicknameProfanity;
+      case 'NICKNAME_EXISTS':
+        return t.errors.nicknameExists;
       default:
         return fallback || t.errors.generic;
     }

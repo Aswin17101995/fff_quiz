@@ -11,7 +11,10 @@ function isLocalHost(host?: string): boolean {
 }
 
 function buildPoolConfig() {
-  const rawUrl = process.env['DATABASE_URL']?.trim();
+  const sqlHostRaw = process.env['SQL_HOST']?.trim();
+  const rawUrl =
+    process.env['DATABASE_URL']?.trim() ||
+    (sqlHostRaw && /^postgres(?:ql)?:\/\//i.test(sqlHostRaw) ? sqlHostRaw : undefined);
   const sqlSsl = process.env['SQL_SSL']?.trim().toLowerCase();
 
   if (rawUrl) {

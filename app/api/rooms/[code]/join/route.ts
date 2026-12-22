@@ -106,6 +106,12 @@ export async function POST(
     if (error instanceof Error && error.message === 'ROOM_FULL') {
       return NextResponse.json({ error: 'Room is full.', code: 'ROOM_FULL' }, { status: 409 });
     }
+    if (error instanceof Error && error.message === 'NICKNAME_EXISTS') {
+      return NextResponse.json(
+        { error: 'User already existing', code: 'NICKNAME_EXISTS' },
+        { status: 409 }
+      );
+    }
     return NextResponse.json({ error: 'Unable to join room.' }, { status: 500 });
   }
 }
